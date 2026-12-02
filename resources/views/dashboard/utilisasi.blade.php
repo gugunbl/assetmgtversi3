@@ -300,7 +300,7 @@
                     <span aria-hidden="true">&times;</span>
                 </button>
             </div>
-            <form id="formAIImport" action="{{ route('dashboard.utilisasi.import') }}" method="POST" enctype="multipart/form-data">
+            <form id="formAIImport" action="{{ route('dashboard.utilisasi.import') }}" method="POST" enctype="multipart/form-data" data-loading-ignore>
                 @csrf
                 <div class="modal-body">
                     <div class="form-group">

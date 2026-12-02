@@ -747,15 +747,45 @@ a.app-kpi-card:hover {
 
 .app-sidenav .sidenav-header {
     height: 76px;
-    padding: 0 12px;
+    padding: 0 12px 0 16px;
+    gap: 8px;
+    flex: 0 0 auto;
     border-bottom: 1px solid #eef1f6;
+}
+
+.app-sidenav .sidenav-header .navbar-brand {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin-right: 0 !important;
+    padding: 8px 0 !important;
+    color: var(--app-ink, #172b4d);
+    font-size: .92rem;
+    font-weight: 750;
+    line-height: 1.25;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.app-sidenav .sidenav-header .navbar-brand-img {
+    max-height: 40px;
+    max-width: 100%;
+    object-fit: contain;
+}
+
+.app-sidenav .sidenav-header .ml-auto {
+    flex: 0 0 auto;
+    margin-left: auto !important;
 }
 
 .app-sidenav .app-sidenav-toggle {
     position: relative;
-    width: 42px;
-    height: 42px;
-    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    padding: 0 !important;
     border: 0;
     border-radius: 11px;
     background: #fff;
@@ -881,21 +911,6 @@ a.app-kpi-card:hover {
 }
 .app-sidenav .navbar-collapse > * { min-width: 0 !important; }
 
-.app-sidenav-caption {
-    display: none;
-    padding: 18px 20px 8px;
-}
-.app-sidenav-caption span,
-.app-sidenav-caption small { display: block; }
-.app-sidenav-caption span {
-    color: #27344c;
-    font-size: .68rem;
-    font-weight: 800;
-    letter-spacing: .1em;
-    text-transform: uppercase;
-}
-.app-sidenav-caption small { margin-top: 2px; color: #8994a6; font-size: .72rem; }
-
 .app-sidenav .navbar-nav > .nav-item { margin: 2px 0; }
 .app-sidenav .navbar-nav > .nav-item > .nav-link {
     min-height: 50px;
@@ -979,9 +994,6 @@ a.app-kpi-card:hover {
 
     .g-sidenav-pinned .sidenav.fixed-left + .main-content { margin-left: 280px; }
 
-    .g-sidenav-pinned .app-sidenav-caption,
-    .g-sidenav-show .app-sidenav-caption { display: block; }
-
     .g-sidenav-pinned .app-sidenav .app-sidenav-toggle::after,
     .g-sidenav-show .app-sidenav .app-sidenav-toggle::after { display: none; }
 
@@ -1055,7 +1067,6 @@ a.app-kpi-card:hover {
     }
 
     body:not(.g-sidenav-pinned) .app-sidenav .sidenav-header .navbar-brand,
-    body:not(.g-sidenav-pinned) .app-sidenav-caption,
     body:not(.g-sidenav-pinned) .app-sidenav .nav-link-text,
     body:not(.g-sidenav-pinned) .app-sidenav .navbar-nav > .nav-item > .collapse,
     body:not(.g-sidenav-pinned) .app-sidenav .navbar-nav > .nav-item > .nav-link::after {
@@ -4295,4 +4306,224 @@ a.app-kpi-card:hover {
 @media (prefers-reduced-motion: reduce) {
     .project-workspace *,
     .maintenance-workspace * { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+}
+
+.global-loading-overlay[hidden] {
+    display: none !important;
+}
+
+.global-loading-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 20000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+    background: rgba(15, 23, 42, .48);
+    cursor: wait;
+}
+
+.global-loading-dialog {
+    display: flex;
+    width: min(340px, 100%);
+    flex-direction: column;
+    align-items: center;
+    gap: .55rem;
+    padding: 1.65rem 1.5rem;
+    border: 1px solid rgba(255, 255, 255, .75);
+    border-radius: 14px;
+    background: #fff;
+    box-shadow: 0 18px 48px rgba(15, 23, 42, .24);
+    color: #344054;
+    text-align: center;
+}
+
+.global-loading-dialog strong {
+    color: #1d2939;
+    font-size: 1rem;
+}
+
+.global-loading-dialog > span:last-child {
+    color: #667085;
+    font-size: .85rem;
+}
+
+.global-loading-spinner {
+    width: 2.4rem;
+    height: 2.4rem;
+    margin-bottom: .35rem;
+    border: 3px solid rgba(218, 37, 29, .18);
+    border-top-color: var(--idsolusi-red);
+    border-radius: 50%;
+    animation: global-loading-spin .75s linear infinite;
+}
+
+body.global-loading-active {
+    overflow: hidden;
+}
+
+@keyframes global-loading-spin {
+    to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .global-loading-spinner { animation-duration: 1.8s; }
+}
+
+
+/* ==========================================================================
+   SIDEBAR FLEX LAYOUT, HEADER TOGGLE STABILITY & FOOTER PROFILE (/home style)
+   ========================================================================== */
+@media (min-width: 1200px) {
+    .navbar-vertical.navbar-expand-xs.app-sidenav {
+        display: flex !important;
+        flex-direction: column !important;
+        overflow: hidden !important;
+    }
+
+    .app-sidenav > .sidenav-header,
+    .app-sidenav > .app-sidenav-footer {
+        flex-shrink: 0;
+    }
+
+    .app-sidenav > .app-sidenav-scroll {
+        flex: 1 1 0%;
+        min-height: 0;
+        overflow-y: auto;
+        overflow-x: hidden;
+        scrollbar-width: thin;
+        scrollbar-color: #c9d1df transparent;
+    }
+
+    body:not(.g-sidenav-pinned) .app-sidenav > .app-sidenav-scroll {
+        width: 72px !important;
+        max-width: 72px !important;
+    }
+
+    body:not(.g-sidenav-pinned) .app-sidenav .app-sidenav-footer {
+        padding: 10px 8px;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+    }
+
+    body:not(.g-sidenav-pinned) .app-sidenav .app-sidenav-footer .app-sidenav-user-info,
+    body:not(.g-sidenav-pinned) .app-sidenav .app-sidenav-footer .app-sidenav-logout-label {
+        display: none !important;
+    }
+
+    body:not(.g-sidenav-pinned) .app-sidenav .app-sidenav-footer .app-sidenav-user-link {
+        justify-content: center;
+        padding: 4px;
+        width: 44px;
+        height: 44px;
+    }
+
+    body:not(.g-sidenav-pinned) .app-sidenav .app-sidenav-footer .app-sidenav-logout-btn {
+        width: 40px;
+        height: 36px;
+        padding: 0;
+        justify-content: center;
+    }
+}
+
+.app-sidenav-footer {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    border-top: 1px solid #eef1f6;
+    background: #ffffff;
+}
+
+.app-sidenav-user-link {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 6px 8px;
+    border-radius: 10px;
+    color: var(--app-ink, #172b4d);
+    text-decoration: none !important;
+    transition: background-color .16s ease, color .16s ease;
+}
+
+.app-sidenav-user-link:hover {
+    background: #f5f7fb;
+    color: var(--app-red, #da251d);
+}
+
+.app-sidenav-user-avatar {
+    display: inline-grid;
+    place-items: center;
+    flex: 0 0 36px;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    overflow: hidden;
+    background: #fff0ef;
+    color: var(--app-red, #da251d);
+    font-size: .82rem;
+    font-weight: 700;
+    border: 1px solid rgba(218, 37, 29, .18);
+}
+
+.app-sidenav-user-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.app-sidenav-user-info {
+    min-width: 0;
+    flex: 1 1 auto;
+    line-height: 1.25;
+}
+
+.app-sidenav-user-name {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: .82rem;
+    font-weight: 700;
+    color: var(--app-ink, #172b4d);
+}
+
+.app-sidenav-user-email {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: .7rem;
+    color: var(--app-muted, #697386);
+}
+
+.app-sidenav-logout-form {
+    flex: 0 0 auto;
+    margin: 0;
+}
+
+.app-sidenav-logout-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 36px;
+    padding: 0 10px;
+    border: 1px solid #f0d6d4;
+    border-radius: 10px;
+    background: #fff5f5;
+    color: var(--app-red-dark, #b51f18);
+    font-size: .75rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background-color .16s ease, color .16s ease, border-color .16s ease;
+}
+
+.app-sidenav-logout-btn:hover {
+    background: var(--app-red, #da251d);
+    border-color: var(--app-red, #da251d);
+    color: #ffffff;
 }

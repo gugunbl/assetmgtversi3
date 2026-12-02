@@ -27,6 +27,8 @@ class UserUpdateRequest extends FormRequest
             'name'=> 'required',
             'email' => 'required|email|unique:users,email,'.$this->user->id,
             'password' => 'nullable|confirmed|min:6',
+            'company_id' => 'nullable|array',
+            'company_id.*' => 'exists:companies,id',
             'id_project' => 'nullable|array',
             'id_project.*' => 'exists:m_project,id_project'
         ];

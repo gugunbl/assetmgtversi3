@@ -64,6 +64,20 @@
                                     </div>
                                 </div>
                                 <div class="col-lg-6">
+                                    <div class="form-group">
+                                        {{ Form::label('company_id', 'Company / Tenant (Pilih satu atau lebih)', ['class' => 'form-control-label']) }}
+                                        {{ Form::select('company_id[]', $companies, $userCompanyIds, [
+                                            'class'=> 'selectpicker form-control',
+                                            'id' => 'company_select',
+                                            'multiple' => 'multiple',
+                                            'data-live-search' => 'true',
+                                            'data-actions-box' => 'true',
+                                            'title' => 'Pilih Company...'
+                                        ]) }}
+                                        <small class="form-text text-muted">User hanya dapat mengakses data company yang dipilih.</small>
+                                    </div>
+                                </div>
+                                <div class="col-lg-6">
                                     <div class="form-group" id="project_select_container">
                                         {{ Form::label('id_project', 'Handle Project (Select 1 or more, Leave empty for All)', ['class' => 'form-control-label']) }}
                                         @php

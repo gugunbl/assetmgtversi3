@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\CaseDocument;
 use App\MCase;
+use App\Project;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -35,6 +36,7 @@ class CaseDocumentStorage
         ]);
 
         $path = null;
+        $project = null;
 
         try {
             if ($disk === 'nextcloud') {
@@ -43,10 +45,11 @@ class CaseDocumentStorage
                     throw new NextcloudWebDavException('Project untuk case ini tidak ditemukan.');
                 }
 
+                $project = $case->project;
                 $nextcloud = app(NextcloudWebDav::class);
-                $nextcloud->ensureProjectFolders($case->project->link_dokumen);
-                $path = $nextcloud->caseDocumentPath($case->project, $storedName);
-                $nextcloud->upload($file->getRealPath(), $path);
+                $nextcloud->ensureProjectFolders($project);
+                $path = $nextcloud->caseDocumentPath($project, $storedName);
+                $nextcloud->upload($file->getRealPath(), $path, $project);
             } else {
                 $directory = 'cases/documents/' . $case->id_case;
                 $path = $file->storeAs($directory, $storedName, $disk);
@@ -70,7 +73,7 @@ class CaseDocumentStorage
             });
         } catch (\Throwable $e) {
             if ($path) {
-                $this->deleteUploadedFile($disk, $path, $document->id);
+                $this->deleteUploadedFile($disk, $path, $document->id, $project);
             }
 
             $document->update([
@@ -117,11 +120,11 @@ class CaseDocumentStorage
             . '.' . $extension;
     }
 
-    private function deleteUploadedFile($disk, $path, $documentId)
+    private function deleteUploadedFile($disk, $path, $documentId, Project $project = null)
     {
         try {
             if ($disk === 'nextcloud') {
-                app(NextcloudWebDav::class)->delete($path);
+                app(NextcloudWebDav::class)->delete($path, $project);
             } else {
                 Storage::disk($disk)->delete($path);
             }

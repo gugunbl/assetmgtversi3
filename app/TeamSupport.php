@@ -2,13 +2,17 @@
 
 namespace App;
 
+use App\Traits\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
 
 class TeamSupport extends Model
 {
+    use BelongsToCompany;
+
     protected $table = 'm_team_supports';
 
     protected $fillable = [
+        'company_id',
         'name',
         'status',
     ];

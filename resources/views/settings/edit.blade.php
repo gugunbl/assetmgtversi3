@@ -3,71 +3,7 @@
 @section('content')
     <div class="row">
         <div class="col-md-12">
-            {{ Form::open(['route' => 'settings.update', 'files'=>true])}}
-            <div class="card mb-5">
-                <div class="card-header bg-transparent"><h3 class="mb-0">General Settings</h3></div>
-                <div class="card-body">
-                        <div class="row">
-                            <div class="col-md-6">
-                                <div class="form-group">
-                                    {{Form::label('company_name', 'Company Name', ['class' => 'form-control-label'])}}
-                                    {{ Form::text('company_name', setting('company_name'), ['class'=>"form-control"])}}
-                                </div>
-                            </div>
-                            <div class="col-md-6">
-                                <div class="form-group">
-                                    {{Form::label('company_email', 'Company Email', ['class' => 'form-control-label'])}}
-                                    {{ Form::text('company_email', setting('company_email'), ['class'=>"form-control"])}}
-                                </div>
-                            </div>
-                        </div>
-                        <div class="row">
-                            <div class="col-md-6">
-                                <div class="form-group">
-                                    {{Form::label('company_phone', 'Company Phone', ['class' => 'form-control-label'])}}
-                                    {{ Form::text('company_phone', setting('company_phone'), ['class'=>"form-control"])}}
-                                </div>
-                            </div>
-                            <div class="col-md-6">
-                                <div class="form-group">
-                                    {{Form::label('company_address', 'Company Address', ['class' => 'form-control-label'])}}
-                                    {{ Form::text('company_address', setting('company_address'), ['class'=>"form-control"])}}
-                                </div>
-                            </div>
-                        </div>
-                        <div class="row">
-                            <div class="col-md-6">
-                                <div class="form-group">
-                                    {{Form::label('company_city', 'City', ['class' => 'form-control-label'])}}
-                                    {{ Form::text('company_city', setting('company_city'), ['class'=>"form-control"])}}
-                                </div>
-                            </div>
-                            <div class="col-md-4">
-                                {{Form::label('company_logo', 'Company Logo', ['class' => 'form-control-label'])}}
-                                    <div class="input-group">
-                                        <span class="input-group-btn">
-                                          <a id="uploadFile" data-input="thumbnail" data-preview="holder" class="btn btn-secondary">
-                                            <i class="fa fa-picture-o"></i> Choose Logo
-                                          </a>
-                                        </span>
-                                        @if (setting('company_logo'))
-                                            <input id="thumbnail" class="form-control d-none" type="text" value="{{ setting('company_logo') }}" name="company_logo">
-                                        @else
-                                            <input id="thumbnail" class="form-control d-none" type="text" name="company_logo">
-                                        @endif
-                                    </div>
-                            </div>
-                            <div class="col-md-2 text-right">
-                                @if (setting('company_logo'))
-                                <img alt="Image placeholder"
-                                    class="avatar avatar-xl  rounded-circle"
-                                    data-toggle="tooltip" data-original-title="{{ setting('company_name') }} Logo"
-                                    src="{{ asset(setting('company_logo')) }}">
-                                @endif
-                            </div>
-                        </div>
-                    </div>
-            </div>
+            {{ Form::open(['route' => 'settings.update'])}}
             <div class="card mb-5">
                 <div class="card-header bg-transparent"><h4 class="mb-0">Display Settings</h4></div>
                 <div class="card-body">
@@ -98,6 +34,117 @@
                     </div>
                 </div>
             </div>
+            @if($currentCompany)
+            <div class="card mb-5">
+                <div class="card-header bg-transparent"><h4 class="mb-0">Nextcloud Project Folder Settings</h4></div>
+                <div class="card-body">
+                    <div class="form-group">
+                        {{ Form::label('project_nextcloud_root', 'Folder Induk Project Nextcloud', ['class' => 'form-control-label']) }}
+                        {{ Form::text('project_nextcloud_root', $projectNextcloudRoot, [
+                            'class' => 'form-control'.($errors->has('project_nextcloud_root') ? ' is-invalid' : ''),
+                            'maxlength' => 1024,
+                            'placeholder' => 'Contoh: IT PMO/Project',
+                        ]) }}
+                        @error('project_nextcloud_root')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                        <small class="form-text text-muted">
+                            Berlaku untuk project baru di company <strong>{{ $currentCompany->name }}</strong>.
+                            Kosongkan untuk menggunakan konfigurasi global. Project yang sudah ada tetap menggunakan folder induk saat dibuat.
+                            Isi path relatif tanpa awalan URL, misalnya <code>IT PMO/Project</code>.
+                        </small>
+                    </div>
+                    <div class="text-right">
+                        {!! Form::submit('Update Settings', ['class'=> 'btn btn-primary']) !!}
+                    </div>
+                </div>
+            </div>
+            <div class="card mb-5">
+                <div class="card-header bg-transparent"><h4 class="mb-0">Nextcloud Connection for {{ $currentCompany->name }}</h4></div>
+                <div class="card-body">
+                    @if($nextcloudIntegration)
+                        <div class="alert alert-info">
+                            Company ini menggunakan koneksi Nextcloud khusus. Password tidak ditampilkan; kosongkan untuk mempertahankan password yang tersimpan.
+                        </div>
+                    @else
+                        <div class="alert alert-secondary">
+                            Company ini memakai konfigurasi global server aplikasi: <code>PROJECT_REPORT_NEXTCLOUD_WEBDAV_URL</code>, <code>PROJECT_REPORT_NEXTCLOUD_BROWSER_URL</code>, <code>PROJECT_REPORT_NEXTCLOUD_USERNAME</code>, dan <code>PROJECT_REPORT_NEXTCLOUD_APP_PASSWORD</code>. Konfigurasi ini bukan koneksi company lain.
+                        </div>
+                    @endif
+                    <div class="form-group">
+                        {{ Form::label('nextcloud_webdav_url', 'URL WebDAV', ['class' => 'form-control-label']) }}
+                        {{ Form::text('nextcloud_webdav_url', $nextcloudIntegration ? $nextcloudIntegration->webdav_url : '', [
+                            'class' => 'form-control'.($errors->has('nextcloud_webdav_url') ? ' is-invalid' : ''),
+                            'maxlength' => 2048,
+                            'placeholder' => 'https://cloud.example/remote.php/dav/files',
+                        ]) }}
+                        <small class="form-text text-muted">Gunakan base endpoint WebDAV; username akan ditambahkan oleh aplikasi.</small>
+                        @error('nextcloud_webdav_url')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+                    <div class="form-group">
+                        {{ Form::label('nextcloud_browser_url', 'URL Browser Nextcloud', ['class' => 'form-control-label']) }}
+                        {{ Form::text('nextcloud_browser_url', $nextcloudIntegration ? $nextcloudIntegration->browser_url : '', [
+                            'class' => 'form-control'.($errors->has('nextcloud_browser_url') ? ' is-invalid' : ''),
+                            'maxlength' => 2048,
+                            'placeholder' => 'https://cloud.example/apps/files',
+                        ]) }}
+                        <small class="form-text text-muted">Alamat web untuk membuka folder/file; harus sesuai dengan server Nextcloud company.</small>
+                        @error('nextcloud_browser_url')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+                    <div class="form-group">
+                        {{ Form::label('nextcloud_username', 'Username WebDAV', ['class' => 'form-control-label']) }}
+                        {{ Form::text('nextcloud_username', $nextcloudIntegration ? $nextcloudIntegration->username : '', [
+                            'class' => 'form-control'.($errors->has('nextcloud_username') ? ' is-invalid' : ''),
+                            'maxlength' => 255,
+                            'autocomplete' => 'off',
+                        ]) }}
+                        @error('nextcloud_username')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+                    <div class="form-group">
+                        {{ Form::label('nextcloud_password', 'App Password Nextcloud', ['class' => 'form-control-label']) }}
+                        <div class="input-group">
+                            {{ Form::password('nextcloud_password', [
+                                'id' => 'nextcloud_password',
+                                'class' => 'form-control'.($errors->has('nextcloud_password') ? ' is-invalid' : ''),
+                                'maxlength' => 4096,
+                                'autocomplete' => 'new-password',
+                            ]) }}
+                            <div class="input-group-append">
+                                <button type="button" class="btn btn-outline-secondary" data-nextcloud-password-toggle aria-label="Tampilkan password" title="Tampilkan password">
+                                    <i class="far fa-eye" aria-hidden="true"></i>
+                                </button>
+                            </div>
+                        </div>
+                        @error('nextcloud_password')
+                            <div class="invalid-feedback d-block">{{ $message }}</div>
+                        @enderror
+                        <small class="form-text text-muted">Disimpan terenkripsi. Gunakan app password Nextcloud, bukan password login utama.</small>
+                    </div>
+                    <div class="custom-control custom-checkbox">
+                        {!! Form::hidden('use_global_nextcloud_connection', 0) !!}
+                        {{ Form::checkbox('use_global_nextcloud_connection', 1, (bool) old('use_global_nextcloud_connection', false), [
+                            'class' => 'custom-control-input',
+                            'id' => 'use_global_nextcloud_connection',
+                        ]) }}
+                        {{ Form::label('use_global_nextcloud_connection', 'Gunakan konfigurasi Nextcloud global server (.env)', ['class' => 'custom-control-label']) }}
+                    </div>
+                    <small class="form-text text-muted mt-2">
+                        Jika dipilih, project baru company ini memakai URL WebDAV, URL browser, username, dan app password dari konfigurasi global server, bukan koneksi company lain. Ini tidak mengubah koneksi project yang sudah ada.
+                        URL khusus harus HTTPS. Koneksi baru digunakan oleh project baru; project yang sudah ada tetap terikat ke koneksi saat dibuat.
+                        Jika URL WebDAV atau username berubah, masukkan kembali app password untuk membuat profil koneksi baru.
+                    </small>
+                    <div class="text-right mt-3">
+                        {!! Form::submit('Update Settings', ['class'=> 'btn btn-primary']) !!}
+                    </div>
+                </div>
+            </div>
+            @endif
             <div class="card mb-5">
                 <div class="card-header bg-transparent"><h4 class="mb-0">Other Settings</h4></div>
                 <div class="card-body">
@@ -255,12 +302,26 @@
 
         </div>
     </div>
-@endsection
-@push('scripts')
-    <script src="{{ asset('vendor/laravel-filemanager/js/stand-alone-button.js') }}"></script>
     <script>
-        jQuery(document).ready(function(){
-            jQuery('#uploadFile').filemanager('file');
-        })
+        (function () {
+            var toggle = document.querySelector('[data-nextcloud-password-toggle]');
+            var password = document.getElementById('nextcloud_password');
+
+            if (!toggle || !password) {
+                return;
+            }
+
+            toggle.addEventListener('click', function () {
+                var isHidden = password.getAttribute('type') === 'password';
+                var label = isHidden ? 'Sembunyikan password' : 'Tampilkan password';
+
+                password.setAttribute('type', isHidden ? 'text' : 'password');
+                toggle.setAttribute('aria-label', label);
+                toggle.setAttribute('title', label);
+                toggle.innerHTML = isHidden
+                    ? '<i class="far fa-eye-slash" aria-hidden="true"></i>'
+                    : '<i class="far fa-eye" aria-hidden="true"></i>';
+            });
+        })();
     </script>
-@endpush
+@endsection

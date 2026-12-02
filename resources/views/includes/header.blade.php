@@ -24,7 +24,55 @@
             </form>
             --}}
             <!-- Navbar links -->
-            <ul class="navbar-nav align-items-center  ml-md-auto ">
+            <ul class="navbar-nav align-items-center ml-md-auto">
+                @if (isset($currentCompany))
+                    @php
+                        $canSwitchCompany = (method_exists(Auth::user(), 'isPlatformSuperAdmin') && Auth::user()->isPlatformSuperAdmin())
+                            || (isset($userCompanies) && $userCompanies->count() > 1);
+                    @endphp
+                    <li class="nav-item dropdown mr-2">
+                        @if ($canSwitchCompany)
+                            <a class="nav-link py-1 px-3 d-flex align-items-center bg-white text-dark font-weight-bold shadow-sm"
+                               href="#" role="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false"
+                               style="border-radius: 20px; font-size: 0.84rem; border: 1px solid rgba(0,0,0,0.08);">
+                                <i class="fas fa-building text-danger mr-2"></i>
+                                <span class="d-inline-block text-truncate" style="max-width: 260px;" title="{{ $currentCompany->name }}">
+                                    {{ $currentCompany->name }}
+                                </span>
+                                <i class="fas fa-chevron-down ml-2 text-muted" style="font-size: 0.72rem;"></i>
+                            </a>
+                            <div class="dropdown-menu dropdown-menu-right shadow-lg py-2" style="border-radius: 12px; min-width: 280px; border: 1px solid rgba(0,0,0,0.08);">
+                                <div class="dropdown-header text-uppercase font-weight-bold text-muted small px-3 py-2">
+                                    <i class="fas fa-exchange-alt mr-1"></i> Beralih Company / Tenant
+                                </div>
+                                <div class="dropdown-divider my-1"></div>
+                                @foreach ($userCompanies as $cmp)
+                                    <form action="{{ route('companies.switch') }}" method="POST" class="m-0">
+                                        @csrf
+                                        <input type="hidden" name="company_id" value="{{ $cmp->id }}">
+                                        <button type="submit" class="dropdown-item d-flex align-items-center justify-content-between py-2 px-3 {{ $currentCompany->id == $cmp->id ? 'bg-light font-weight-bold text-danger' : 'text-dark' }}">
+                                            <div class="d-flex align-items-center mr-2 text-truncate">
+                                                <i class="fas fa-building mr-2 {{ $currentCompany->id == $cmp->id ? 'text-danger' : 'text-muted' }}"></i>
+                                                <span class="text-truncate">{{ $cmp->name }}</span>
+                                            </div>
+                                            @if ($currentCompany->id == $cmp->id)
+                                                <i class="fas fa-check text-danger small"></i>
+                                            @else
+                                                <span class="badge badge-light text-muted small">{{ $cmp->code }}</span>
+                                            @endif
+                                        </button>
+                                    </form>
+                                @endforeach
+                            </div>
+                        @else
+                            <div class="d-flex align-items-center bg-white text-dark font-weight-bold py-1 px-3 shadow-sm"
+                                 style="border-radius: 20px; font-size: 0.84rem; border: 1px solid rgba(0,0,0,0.08);">
+                                <i class="fas fa-building text-danger mr-2"></i>
+                                <span class="d-inline-block text-truncate" style="max-width: 260px;">{{ $currentCompany->name }}</span>
+                            </div>
+                        @endif
+                    </li>
+                @endif
                 <li class="nav-item d-xl-none app-legacy-menu-toggle">
                     <!-- Sidenav toggler -->
                     <div class="pr-3 sidenav-toggler sidenav-toggler-dark" data-action="sidenav-pin" data-target="#sidenav-main">
@@ -74,57 +122,7 @@
                                 </li>
                                 --}}
             </ul>
-            <ul class="navbar-nav align-items-center  ml-auto ml-md-0 ">
-                <li class="nav-item dropdown">
-                    <a class="nav-link pr-0" href="#" role="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-                        <div class="media align-items-center">
-                  <span class="avatar avatar-sm rounded-circle">
-                    @if (Auth::user()->profile_photo)
-                        <img width="45" height="45" class="img-fluid rounded-pill" src="{{ asset(Auth::user()->profile_photo) }}" alt="">
-                    @else
-                    <i class="far avatar avatar-sm rounded-circle fa-user"></i>
-
-                    @endif
-                  </span>
-                            <div class="media-body  ml-2  d-none d-lg-block">
-                                <span class="mb-0 text-sm  font-weight-bold">{{ Auth::user()->name }}</span>
-                            </div>
-                        </div>
-                    </a>
-                    <div class="dropdown-menu  dropdown-menu-right ">
-                        <div class="dropdown-header noti-title">
-                            <h6 class="text-overflow m-0">Welcome!</h6>
-                        </div>
-                        <a href="{{ route('profile.edit', auth()->user()) }}" class="dropdown-item">
-                            <i class="ni ni-single-02"></i>
-                            <span>My profile</span>
-                        </a>
-                        {{-- Settings, Support, and other items hidden temporarily
-                        @can('settings.update')
-
-                        <a href="{{ route('settings.index') }}" class="dropdown-item">
-                            <i class="ni ni-settings-gear-65"></i>
-                            <span>Settings</span>
-                        </a>
-                        @endcan
-                        <a href="#!" class="dropdown-item">
-                            <i class="ni ni-support-16"></i>
-                            <span>Support</span>
-                        </a>
-                        <div class="dropdown-divider"></div>
-                        --}}
-                        <a class="dropdown-item" href="{{ route('logout') }}"
-                           onclick="event.preventDefault();
-                                                     document.getElementById('logout-form').submit();">
-                            <i class="ni ni-user-run"></i>
-                            <span>Logout</span>
-                        </a>
-                        <form id="logout-form" action="{{ route('logout') }}" method="POST" style="display: none;">
-                            @csrf
-                        </form>
-                    </div>
-                </li>
-            </ul>
+            {{-- Profile & Logout berada di sidebar bagian bawah --}}
         </div>
     </div>
 </nav>

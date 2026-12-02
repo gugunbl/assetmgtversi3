@@ -1,30 +1,29 @@
 <nav class="sidenav app-sidenav navbar navbar-vertical fixed-left navbar-expand-xs navbar-light bg-white" id="sidenav-main" aria-label="Navigasi utama">
-    <div class="scrollbar-inner">
-        <!-- Brand -->
-        <div class="sidenav-header d-flex align-items-center">
-            <a class="navbar-brand" href="{{ route('home') }}" data-toggle="tooltip" data-original-title="{{ setting('company_name') }}">
-                @php $logo = setting('company_logo'); @endphp
-                @if ($logo)
-                    <img alt="{{ setting('company_name') }}" height="45" class="navbar-brand-img" src="{{ asset($logo) }}">
-                @else
-                    {{ substr(setting('company_name'), 0, 15) }}...
-                @endif
-            </a>
-            <div class="ml-auto">
-                <!-- Sidenav toggler -->
-                <button type="button" class="sidenav-toggler app-sidenav-toggle d-none d-xl-block" data-sidebar-toggle aria-label="Ciutkan sidebar" aria-controls="sidenav-main" aria-expanded="true">
-                    <div class="sidenav-toggler-inner">
-                        <i class="sidenav-toggler-line"></i>
-                        <i class="sidenav-toggler-line"></i>
-                        <i class="sidenav-toggler-line"></i>
-                    </div>
-                </button>
-            </div>
+    <!-- Brand -->
+    <div class="sidenav-header d-flex align-items-center">
+        @php
+            $companyName = $currentCompany->name ?? config('app.name');
+            $logo = $currentCompany->logo ?? null;
+        @endphp
+        <a class="navbar-brand" href="{{ route('companies.select') }}" data-toggle="tooltip" data-original-title="{{ $companyName }}">
+            @if ($logo)
+                <img alt="{{ $companyName }}" height="45" class="navbar-brand-img" src="{{ asset($logo) }}">
+            @else
+                {{ $companyName }}
+            @endif
+        </a>
+        <div class="ml-auto">
+            <!-- Sidenav toggler -->
+            <button type="button" class="sidenav-toggler app-sidenav-toggle d-none d-xl-block" data-sidebar-toggle aria-label="Ciutkan sidebar" aria-controls="sidenav-main" aria-expanded="true">
+                <div class="sidenav-toggler-inner">
+                    <i class="sidenav-toggler-line"></i>
+                    <i class="sidenav-toggler-line"></i>
+                    <i class="sidenav-toggler-line"></i>
+                </div>
+            </button>
         </div>
-        <div class="app-sidenav-caption">
-            <span>Navigasi utama</span>
-            <small>Pilih area kerja Anda</small>
-        </div>
+    </div>
+    <div class="app-sidenav-scroll">
         <div class="navbar-inner">
             <!-- Collapse -->
             <div class="collapse navbar-collapse" id="sidenav-collapse-main">
@@ -54,6 +53,14 @@
                             </a>
                         </li>
                     @endcan
+                    @if (Auth::user()->isPlatformSuperAdmin())
+                        <li class="nav-item">
+                            <a class="nav-link {{ (request()->is('companies*')) ? 'active' : '' }}" href="{{route('companies.index')}}">
+                                <i class="fas fa-building text-warning"></i>
+                                <span class="nav-link-text">Manajemen Company</span>
+                            </a>
+                        </li>
+                    @endif
 
 
                     @canany(['view-entertainment', 'create-entertainment', 'view-category', 'create-category', 'menu-manage-customer', 'menu-manage-sales', 'menu-team-support', 'view-permission', 'create-permission', 'view-role', 'create-role', 'media', 'view-activity-log'])
@@ -250,7 +257,7 @@
                         </li>
                     @endcanany
 
-                    @canany(['view-perangkat', 'view-summary-perangkat','view-warehouse','perangkat-warehouse'])
+                    @canany(['view-perangkat', 'view-summary-perangkat'])
                         <li class="nav-item">
                             <a class="nav-link {{ (request()->is('perangkat*')) ? 'active' : '' }}" href="#navbar-perangkat"  data-toggle="collapse" role="button" aria-expanded="true" aria-controls="navbar-perangkat">
                                 <i class="fas text-primary fa-server"></i>
@@ -268,17 +275,7 @@
                                         <a href="{{route('perangkat.summary')}}" class="nav-link"><span class="sidenav-mini-icon">D </span><span class="sidenav-normal">Summary Perangkat</span></a>
                                     </li>
                                     @endcan
-                                    @can( 'view-warehouse')
-                                    <li class="nav-item">
-                                        <a href="{{route('warehouse.index')}}" class="nav-link"><span class="sidenav-mini-icon">D </span><span class="sidenav-normal">Dokumen Masuk dan Keluar Gudang</span></a>
-                                    </li>
-                                    @endcan
-
-                                    @can( 'perangkat-warehouse')
-                                    <li class="nav-item">
-                                        <a href="{{route('warehouse.perangkat')}}" class="nav-link"><span class="sidenav-mini-icon">D </span><span class="sidenav-normal">Monitoring Perangkat Warehouse</span></a>
-                                    </li>
-                                    @endcan
+                                    {{-- Sub menu warehouse disembunyikan sesuai permintaan --}}
                                 </ul>
                             </div>
                         </li>
@@ -370,4 +367,29 @@
             </div>
         </div>
     </div>
+
+    @auth
+        <div class="app-sidenav-footer">
+            <a href="{{ route('profile.edit', auth()->user()) }}" class="app-sidenav-user-link" title="Profil Saya ({{ Auth::user()->name }})">
+                <span class="app-sidenav-user-avatar">
+                    @if (Auth::user()->profile_photo)
+                        <img src="{{ asset(Auth::user()->profile_photo) }}" alt="{{ Auth::user()->name }}">
+                    @else
+                        {{ strtoupper(substr(Auth::user()->name, 0, 1)) }}
+                    @endif
+                </span>
+                <span class="app-sidenav-user-info">
+                    <span class="app-sidenav-user-name">{{ Auth::user()->name }}</span>
+                    <span class="app-sidenav-user-email">{{ Auth::user()->email }}</span>
+                </span>
+            </a>
+            <form action="{{ route('logout') }}" method="POST" class="app-sidenav-logout-form">
+                @csrf
+                <button type="submit" class="app-sidenav-logout-btn" title="Logout" aria-label="Logout">
+                    <i class="fas fa-sign-out-alt"></i>
+                    <span class="app-sidenav-logout-label">Logout</span>
+                </button>
+            </form>
+        </div>
+    @endauth
 </nav>

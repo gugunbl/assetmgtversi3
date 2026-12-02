@@ -37,7 +37,7 @@
                     </div>
                     <div class="col-md-6 text-md-right mt-3 mt-md-0">
                         @if($selectedLokasi && !empty($floors))
-                            <a href="{{ route('traffic-ap.monitor.export', request()->all()) }}" class="btn btn-sm btn-success shadow-sm">
+                            <a href="{{ route('traffic-ap.monitor.export', request()->all()) }}" class="btn btn-sm btn-success shadow-sm" data-loading-ignore>
                                 <i class="fas fa-file-excel mr-1"></i> Export to Excel
                             </a>
                         @endif

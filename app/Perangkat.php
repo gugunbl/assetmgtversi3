@@ -2,15 +2,18 @@
 
 namespace App;
 
+use App\Traits\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
 
 class Perangkat extends Model
 {
-    //
+    use BelongsToCompany;
+
     protected $table = 'm_perangkat';
     protected $primaryKey = 'id_perangkat'; 
 
-        protected $fillable = [
+    protected $fillable = [
+        'company_id',
         'id_perangkat',
         'id_project',
         'jenis',

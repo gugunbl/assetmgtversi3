@@ -137,7 +137,7 @@
                                                 @can('monitoring-laporan-upload-laporan')
                                                     @if($report->status === 'signoff')
                                                         @if($report->uploaded_file)
-                                                            <a href="{{ route('project.report.download', $report->id) }}" class="btn btn-sm btn-outline-primary btn-block">
+                                                            <a href="{{ route('project.report.download', $report->id) }}" class="btn btn-sm btn-outline-primary btn-block" data-loading-ignore>
                                                                 Lihat File
                                                             </a>
                                                             <a href="{{ route('project.report.upload.form', $report->id) }}" class="btn btn-sm btn-success btn-block">

@@ -46,7 +46,7 @@
         </div>
         <div class="app-filter-actions">
             <button type="submit" class="btn btn-primary"><i class="fas fa-search mr-1"></i> Cari</button>
-            <a href="{{ route('perangkat.export', request()->all()) }}" class="btn btn-success" title="Export hasil filter"><i class="fas fa-file-excel"></i></a>
+            <a href="{{ route('perangkat.export', request()->all()) }}" class="btn btn-success" title="Export hasil filter" data-loading-ignore><i class="fas fa-file-excel"></i></a>
             @if(request()->hasAny(['search', 'id_project']))
                 <a href="{{ route('perangkat.index') }}" class="btn btn-secondary text-dark" title="Reset filter"><i class="fas fa-undo"></i></a>
             @endif

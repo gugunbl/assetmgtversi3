@@ -2,15 +2,18 @@
 
 namespace App;
 
+use App\Traits\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
 use Spatie\Activitylog\LogOptions;
 use Spatie\Activitylog\Traits\LogsActivity;
 
 class Post extends Model
 {
+    use BelongsToCompany;
     use LogsActivity;
 
     protected $fillable = [
+        'company_id',
         'post_title',
         'post_body',
         'featured_image',

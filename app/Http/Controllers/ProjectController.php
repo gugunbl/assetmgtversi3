@@ -30,6 +30,7 @@ use Maatwebsite\Excel\Facades\Excel;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Log;
+use App\Services\CompanyContext;
 use App\Services\NextcloudWebDav;
 use App\Services\NextcloudWebDavException;
 use App\Services\ProjectReportPeriodReminder;
@@ -170,12 +171,18 @@ class ProjectController extends Controller
 public function maintenance(Request $request)
 {
     $title = 'Project Maintenance';
+    $companyId = app(CompanyContext::class)->getActiveCompanyId();
+    abort_unless($companyId, 403, 'An active company is required.');
+
     $tahun = $request->tahun;
     $pm_maintenance = $request->pm_maintenance;
     $customer = $request->customer;
 
     $projects = DB::table('m_project as p')
-        ->leftJoin('project_top_maintenance as ptm', 'ptm.project_id', '=', 'p.id_project')
+        ->leftJoin('project_top_maintenance as ptm', function ($join) {
+            $join->on('ptm.project_id', '=', 'p.id_project')
+                ->on('ptm.company_id', '=', 'p.company_id');
+        })
         ->leftJoin('m_project_manager as pm', 'pm.id_pm', '=', 'p.pm_maintenance')
         ->select(
     'p.id_project',
@@ -191,6 +198,7 @@ public function maintenance(Request $request)
 )
 
         ->whereIn('p.status_maintenance', [1, 2])
+        ->where('p.company_id', $companyId)
 
         // filter tahun
         ->when($tahun, function ($query) use ($tahun) {
@@ -222,20 +230,26 @@ public function maintenance(Request $request)
         ->paginate(10)
         ->appends($request->query());
 
-   $listPM = DB::table('m_project_manager')
-    ->where('status', 1)
-    ->where('user_id',2)
-    ->orderBy('nama_pm')
-    ->get();
+    $listPM = DB::table('m_project_manager as pm')
+        ->join('m_project as p', 'p.pm_maintenance', '=', 'pm.id_pm')
+        ->where('p.company_id', $companyId)
+        ->where('pm.status', 1)
+        ->where('pm.user_id', 2)
+        ->select('pm.id_pm', 'pm.nama_pm')
+        ->distinct()
+        ->orderBy('pm.nama_pm')
+        ->get();
 
     // dropdown customer
     $listCustomer = DB::table('m_customers')
+        ->where('company_id', $companyId)
         ->where('status', 1)
         ->orderBy('name')
         ->pluck('name', 'name');
 
     // dropdown tahun
 $listTahun = DB::table('m_project')
+    ->where('company_id', $companyId)
     ->whereNotNull('tanggal_akhir_maintenance')
     ->selectRaw('DISTINCT YEAR(tanggal_akhir_maintenance) as tahun')
     ->orderBy('tahun', 'desc')
@@ -244,6 +258,7 @@ $listTahun = DB::table('m_project')
     // Count active projects per PM Maintenance
     $pmProjectCounts = DB::table('m_project as p')
         ->join('m_project_manager as pm', 'pm.id_pm', '=', 'p.pm_maintenance')
+        ->where('p.company_id', $companyId)
         ->where('p.status_maintenance', 1)
         ->where('pm.status', 1)
         ->select('pm.nama_pm', DB::raw('COUNT(p.id_project) as total_projects'))
@@ -334,7 +349,7 @@ public function store(Request $request)
         // happens before Nextcloud is changed. A WebDAV failure rolls back
         // this database transaction.
         if (config('filesystems.project_report_disk') === 'nextcloud') {
-            app(NextcloudWebDav::class)->ensureProjectFolders($project->link_dokumen);
+            app(NextcloudWebDav::class)->ensureProjectFolders($project);
         }
         });
     } catch (NextcloudWebDavException $e) {
@@ -537,7 +552,7 @@ public function update(Request $request, Project $project)
     // intentionally left untouched to avoid accidental document loss.
     if (config('filesystems.project_report_disk') === 'nextcloud') {
         try {
-            app(NextcloudWebDav::class)->ensureProjectFolders($request->link_dokumen);
+            app(NextcloudWebDav::class)->ensureProjectFolders($project, $request->link_dokumen);
         } catch (NextcloudWebDavException $e) {
             Log::warning('Sinkronisasi folder project di Nextcloud saat edit gagal.', [
                 'project_id' => $project->id_project,
@@ -1051,7 +1066,7 @@ public function update(Request $request, Project $project)
                 try {
                     $nextcloud = app(\App\Services\NextcloudWebDav::class);
                     $path = $nextcloud->reportPath($report, $storageFileName);
-                    $nextcloud->upload($upload->getRealPath(), $path);
+                    $nextcloud->upload($upload->getRealPath(), $path, $report->project);
                 } catch (\App\Services\NextcloudWebDavException $e) {
                     flash('Upload ke Nextcloud gagal: ' . $e->getMessage())->error();
                     return back()->withInput();
@@ -1074,7 +1089,7 @@ public function update(Request $request, Project $project)
             } catch (\Throwable $e) {
                 $uploadedToNewPath = !$oldPath || $oldPath !== $path || $oldDisk !== $disk;
                 if ($uploadedToNewPath) {
-                    $this->deleteProjectReportFile($disk, $path, $report->id, 'rollback');
+                    $this->deleteProjectReportFile($disk, $path, $report->id, 'rollback', $report->project);
                 }
 
                 Log::error('Project report metadata could not be saved after upload.', [
@@ -1092,7 +1107,7 @@ public function update(Request $request, Project $project)
             }
 
             if ($oldPath && ($oldPath !== $path || $oldDisk !== $disk)) {
-                $this->deleteProjectReportFile($oldDisk, $oldPath, $report->id, 'replacement');
+                $this->deleteProjectReportFile($oldDisk, $oldPath, $report->id, 'replacement', $report->project);
             }
         }
 
@@ -1126,7 +1141,7 @@ public function update(Request $request, Project $project)
         try {
             $nextcloud = app(NextcloudWebDav::class);
             $path = $nextcloud->reportPath($report, $fileName);
-            $metadata = $nextcloud->fileMetadata($path);
+            $metadata = $nextcloud->fileMetadata($path, $report->project);
         } catch (NextcloudWebDavException $e) {
             return back()->withErrors([
                 'existing_file_name' => 'Pemeriksaan Nextcloud gagal: ' . $e->getMessage(),
@@ -1222,7 +1237,7 @@ public function update(Request $request, Project $project)
             if ($disk === 'nextcloud') {
                 $nextcloud = app(NextcloudWebDav::class);
                 $path = $nextcloud->reportTeamPath($teamFile, $fileName);
-                $nextcloud->upload($upload->getRealPath(), $path);
+                $nextcloud->upload($upload->getRealPath(), $path, $teamFile->report->project);
             } else {
                 $directory = trim(config('filesystems.project_report_path', 'project_reports/files'), '/');
                 $path = $upload->storeAs($directory, $fileName, $disk);
@@ -1258,7 +1273,7 @@ public function update(Request $request, Project $project)
         } catch (\Throwable $e) {
             $uploadedToNewPath = !$oldPath || $oldPath !== $path || $oldDisk !== $disk;
             if ($uploadedToNewPath) {
-                $this->deleteProjectReportFile($disk, $path, $report->id, 'team-file-rollback');
+                $this->deleteProjectReportFile($disk, $path, $report->id, 'team-file-rollback', $teamFile->report->project);
             }
             Log::error('Project team report metadata could not be saved.', ['team_file_id' => $teamFile->id, 'exception' => $e]);
             return back()->withErrors(['upload_file' => 'Metadata file team gagal disimpan. Silakan coba kembali.'])
@@ -1266,7 +1281,7 @@ public function update(Request $request, Project $project)
         }
 
         if ($oldPath && ($oldPath !== $path || $oldDisk !== $disk)) {
-            $this->deleteProjectReportFile($oldDisk, $oldPath, $report->id, 'team-file-replacement');
+            $this->deleteProjectReportFile($oldDisk, $oldPath, $report->id, 'team-file-replacement', $teamFile->report->project);
         }
 
         flash('Laporan ' . optional($teamFile->teamSupport)->name . ' berhasil diupload.')->success();
@@ -1297,7 +1312,7 @@ public function update(Request $request, Project $project)
         try {
             $nextcloud = app(NextcloudWebDav::class);
             $path = $nextcloud->reportTeamPath($teamFile, $fileName);
-            $metadata = $nextcloud->fileMetadata($path);
+            $metadata = $nextcloud->fileMetadata($path, $teamFile->report->project);
         } catch (NextcloudWebDavException $e) {
             return back()->withErrors(['existing_file_name' => 'Pemeriksaan Nextcloud gagal: ' . $e->getMessage()])
                 ->withInput()->with('team_file_error', $teamFile->id);
@@ -1348,12 +1363,13 @@ public function update(Request $request, Project $project)
         abort_unless(Auth::user()->can('monitoring-laporan-upload-laporan'), 403);
         $this->guardTeamFile($report, $teamFile);
         abort_unless($teamFile->uploaded_file, 404);
+        $teamFile->loadMissing('report.project');
 
         $disk = $teamFile->uploaded_disk ?: 'public';
         $downloadName = $teamFile->uploaded_original_name ?: basename($teamFile->uploaded_file);
         if ($disk === 'nextcloud') {
             try {
-                $response = app(NextcloudWebDav::class)->download($teamFile->uploaded_file);
+                $response = app(NextcloudWebDav::class)->download($teamFile->uploaded_file, $teamFile->report->project);
             } catch (NextcloudWebDavException $e) {
                 abort($e->getStatusCode() === 404 ? 404 : 502, $e->getMessage());
             }
@@ -1428,11 +1444,11 @@ public function update(Request $request, Project $project)
         return null;
     }
 
-    private function deleteProjectReportFile($disk, $path, $reportId, $reason)
+    private function deleteProjectReportFile($disk, $path, $reportId, $reason, Project $project)
     {
         try {
             if ($disk === 'nextcloud') {
-                app(\App\Services\NextcloudWebDav::class)->delete($path);
+                app(\App\Services\NextcloudWebDav::class)->delete($path, $project);
             } else {
                 Storage::disk($disk)->delete($path);
             }
@@ -1451,11 +1467,12 @@ public function update(Request $request, Project $project)
     {
         abort_unless(Auth::user()->can('monitoring-laporan-upload-laporan'), 403);
         abort_unless($report->uploaded_file, 404);
+        $report->loadMissing('project');
 
         $disk = $report->uploaded_disk ?: 'public';
         if ($disk === 'nextcloud') {
             try {
-                $response = app(\App\Services\NextcloudWebDav::class)->download($report->uploaded_file);
+                $response = app(\App\Services\NextcloudWebDav::class)->download($report->uploaded_file, $report->project);
             } catch (\App\Services\NextcloudWebDavException $e) {
                 abort($e->getStatusCode() === 404 ? 404 : 502, $e->getMessage());
             }
@@ -1746,7 +1763,7 @@ public function update(Request $request, Project $project)
             if ($disk === 'nextcloud') {
                 $nextcloud = app(NextcloudWebDav::class);
                 $path = $nextcloud->maintenanceDocumentPath($ba->project, $fileName);
-                $nextcloud->upload($upload->getRealPath(), $path);
+                $nextcloud->upload($upload->getRealPath(), $path, $ba->project);
             } else {
                 $directory = trim(config('filesystems.project_ba_path', 'project_ba/files'), '/');
                 $path = $upload->storeAs($directory, $fileName, $disk);
@@ -1774,7 +1791,7 @@ public function update(Request $request, Project $project)
         } catch (\Throwable $e) {
             $uploadedToNewPath = !$oldPath || $oldPath !== $path || $oldDisk !== $disk;
             if ($uploadedToNewPath) {
-                $this->deleteProjectBAFile($disk, $path, $ba->id, 'rollback');
+                $this->deleteProjectBAFile($disk, $path, $ba->id, 'rollback', $ba->project);
             }
             Log::error('BA upload metadata could not be saved.', ['ba_id' => $ba->id, 'exception' => $e]);
             flash($uploadedToNewPath
@@ -1785,7 +1802,7 @@ public function update(Request $request, Project $project)
         }
 
         if ($oldPath && ($oldPath !== $path || $oldDisk !== $disk)) {
-            $this->deleteProjectBAFile($oldDisk, $oldPath, $ba->id, 'replacement');
+            $this->deleteProjectBAFile($oldDisk, $oldPath, $ba->id, 'replacement', $ba->project);
         }
 
         flash('Dokumen BA berhasil diupload ke Nextcloud!')->success();
@@ -1796,13 +1813,14 @@ public function update(Request $request, Project $project)
     {
         abort_unless(Auth::user()->can('monitoring-laporan-upload-laporan'), 403);
         abort_unless($ba->uploaded_file, 404);
+        $ba->loadMissing('project');
 
         $disk = $ba->uploaded_disk ?: 'nextcloud';
         $downloadName = $ba->uploaded_original_name ?: basename($ba->uploaded_file);
 
         if ($disk === 'nextcloud') {
             try {
-                $response = app(NextcloudWebDav::class)->download($ba->uploaded_file);
+                $response = app(NextcloudWebDav::class)->download($ba->uploaded_file, $ba->project);
             } catch (NextcloudWebDavException $e) {
                 abort($e->getStatusCode() === 404 ? 404 : 502, $e->getMessage());
             }
@@ -1819,11 +1837,11 @@ public function update(Request $request, Project $project)
         return Storage::disk($disk)->download($ba->uploaded_file, $downloadName);
     }
 
-    private function deleteProjectBAFile($disk, $path, $baId, $reason)
+    private function deleteProjectBAFile($disk, $path, $baId, $reason, Project $project)
     {
         try {
             if ($disk === 'nextcloud') {
-                app(NextcloudWebDav::class)->delete($path);
+                app(NextcloudWebDav::class)->delete($path, $project);
             } else {
                 Storage::disk($disk)->delete($path);
             }
@@ -1940,5 +1958,25 @@ public function update(Request $request, Project $project)
         }
 
         return response()->json($teamSupports);
+    }
+
+    /**
+     * Get projects filtered by company IDs for dynamic user assignment.
+     */
+    public function getProjectsByCompany(Request $request)
+    {
+        $companyIds = $request->input('company_ids', []);
+
+        $query = Project::withoutGlobalScopes()
+            ->where('status_maintenance', '<', 2)
+            ->orderBy('nama_project');
+
+        if (!empty($companyIds) && is_array($companyIds)) {
+            $query->whereIn('company_id', $companyIds);
+        }
+
+        $projects = $query->get(['id_project', 'nama_project', 'company_id']);
+
+        return response()->json($projects);
     }
 }

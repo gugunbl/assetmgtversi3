@@ -2,13 +2,17 @@
 
 namespace App;
 
+use App\Traits\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
 
 class ApTrafficLog extends Model
 {
+    use BelongsToCompany;
+
     protected $table = 'ap_traffic_logs';
 
     protected $fillable = [
+        'company_id',
         'id_project',
         'id_lokasi',
         'ap_floor_id',

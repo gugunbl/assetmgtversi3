@@ -2,7 +2,7 @@
 
 @section('content')
 @php
-    $nextcloudRoot = trim(config('filesystems.project_report_nextcloud_root', ''), '/');
+    $nextcloudRoot = $ba->project->nextcloudRoot();
     $nextcloudSubdirectory = trim(config('filesystems.project_report_nextcloud_document_subdirectory', '31_Document_Maintenance'), '/');
     $nextcloudProjectFolder = $ba->project->link_dokumen ?? '';
     $nextcloudDestination = collect([$nextcloudRoot, $nextcloudProjectFolder, $nextcloudSubdirectory, $uploadFileName])

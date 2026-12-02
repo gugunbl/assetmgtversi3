@@ -2,9 +2,12 @@
 
 namespace App;
 
+use App\Traits\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
 
 class EntertainmentType extends Model
 {
-    protected $fillable = ['nama'];
+    use BelongsToCompany;
+
+    protected $fillable = ['company_id', 'nama'];
 }

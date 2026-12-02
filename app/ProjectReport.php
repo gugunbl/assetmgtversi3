@@ -5,12 +5,15 @@ namespace App;
 use Carbon\Carbon;
 use App\Support\NextcloudFilename;
 use Illuminate\Database\Eloquent\Model;
+use App\Traits\BelongsToCompany;
 
 class ProjectReport extends Model
 {
+    use BelongsToCompany;
     protected $table = 'project_reports';
 
     protected $fillable = [
+        'company_id',
         'project_id',
         'report_ke',
         'period_start',

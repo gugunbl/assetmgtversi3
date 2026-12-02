@@ -2,11 +2,15 @@
 
 namespace App;
 
+use App\Traits\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
 
 class InterferenceRatio extends Model
 {
+    use BelongsToCompany;
+
     protected $fillable = [
+        'company_id',
         'id_project',
         'tanggal',
         'ap_name',

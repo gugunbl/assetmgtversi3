@@ -92,5 +92,6 @@ class Kernel extends HttpKernel
         'role' => RoleMiddleware::class,
         'permission' => PermissionMiddleware::class,
         'role_or_permission' => RoleOrPermissionMiddleware::class,
+        'company.context' => \App\Http\Middleware\SetCompanyContext::class,
     ];
 }

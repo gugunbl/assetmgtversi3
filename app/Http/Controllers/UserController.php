@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Company;
 use App\Http\Requests\UserStoreRequest;
 use App\Http\Requests\UserUpdateRequest;
 use App\Mail\SendAccessCredentials;
@@ -52,9 +53,10 @@ class UserController extends Controller
     {
         $title = 'Create user';
         $roles = Role::pluck('name', 'id');
+        $companies = Company::where('is_active', true)->orderBy('name')->pluck('name', 'id');
         $projects = Project::where('status_maintenance', '<', 2)->orderBy('nama_project')->pluck('nama_project', 'id_project');
 
-        return view('users.create', compact('roles', 'title', 'projects'));
+        return view('users.create', compact('roles', 'title', 'projects', 'companies'));
     }
 
     /**
@@ -65,12 +67,27 @@ class UserController extends Controller
      */
     public function store(UserStoreRequest $request)
     {
-        $userData = $request->except(['role', 'profile_photo', 'id_project']);
+        $userData = $request->except(['role', 'profile_photo', 'id_project', 'company_id']);
         if ($request->profile_photo) {
             $userData['profile_photo'] = parse_url($request->profile_photo, PHP_URL_PATH);
         }
         $user = User::create($userData);
         $user->assignRole((int) $request->role);
+
+        // Sync Company Membership
+        if ($request->has('company_id') && is_array($request->company_id)) {
+            $companyData = [];
+            foreach ($request->company_id as $cId) {
+                $companyData[$cId] = ['role' => 'member', 'is_active' => true];
+            }
+            $user->companies()->sync($companyData);
+        } else {
+            // Default to current active company if none selected
+            $activeCompanyId = app(\App\Services\CompanyContext::class)->getActiveCompanyId();
+            if ($activeCompanyId) {
+                $user->companies()->sync([$activeCompanyId => ['role' => 'member', 'is_active' => true]]);
+            }
+        }
 
         if ($request->has('id_project') && is_array($request->id_project)) {
             $user->projects()->sync($request->id_project);
@@ -108,9 +125,11 @@ class UserController extends Controller
     {
         $title = 'User Details';
         $roles = Role::pluck('name', 'id');
+        $companies = Company::where('is_active', true)->orderBy('name')->pluck('name', 'id');
+        $userCompanyIds = $user->companies()->pluck('companies.id')->toArray();
         $projects = Project::where('status_maintenance', '<', 2)->orderBy('nama_project')->pluck('nama_project', 'id_project')->toArray();
 
-        return view('users.edit', compact('user', 'title', 'roles', 'projects'));
+        return view('users.edit', compact('user', 'title', 'roles', 'companies', 'userCompanyIds', 'projects'));
     }
 
     /**
@@ -121,7 +140,7 @@ class UserController extends Controller
      */
     public function update(UserUpdateRequest $request, User $user)
     {
-        $userData = $request->except(['role', 'profile_photo', 'id_project']);
+        $userData = $request->except(['role', 'profile_photo', 'id_project', 'company_id']);
         if ($request->profile_photo) {
             $userData['profile_photo'] = parse_url($request->profile_photo, PHP_URL_PATH);
         }
@@ -132,6 +151,16 @@ class UserController extends Controller
 
         $user->update($userData);
         $user->syncRoles((int) $request->role);
+
+        // Sync Company Membership
+        if ($request->has('company_id') && is_array($request->company_id)) {
+            $companyData = [];
+            foreach ($request->company_id as $cId) {
+                $role = $user->isSuperAdmin() ? 'super-admin' : 'member';
+                $companyData[$cId] = ['role' => $role, 'is_active' => true];
+            }
+            $user->companies()->sync($companyData);
+        }
 
         if ($request->has('id_project') && is_array($request->id_project)) {
             $user->projects()->sync($request->id_project);

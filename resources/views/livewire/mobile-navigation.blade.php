@@ -74,20 +74,7 @@
                             <i class="fas fa-chevron-right mobile-submenu-arrow"></i>
                         </a>
                     @endcan
-                    @can('view-warehouse')
-                        <a href="{{ route('warehouse.index') }}" class="{{ request()->routeIs('warehouse.index') ? 'is-active' : '' }}">
-                            <span class="mobile-submenu-icon"><i class="fas fa-warehouse"></i></span>
-                            <span class="mobile-submenu-copy"><strong>Dokumen Warehouse</strong><small>Dokumen perangkat masuk dan keluar</small></span>
-                            <i class="fas fa-chevron-right mobile-submenu-arrow"></i>
-                        </a>
-                    @endcan
-                    @can('perangkat-warehouse')
-                        <a href="{{ route('warehouse.perangkat') }}" class="{{ request()->routeIs('warehouse.perangkat') ? 'is-active' : '' }}">
-                            <span class="mobile-submenu-icon"><i class="fas fa-boxes"></i></span>
-                            <span class="mobile-submenu-copy"><strong>Monitoring Warehouse</strong><small>Pantau posisi perangkat di warehouse</small></span>
-                            <i class="fas fa-chevron-right mobile-submenu-arrow"></i>
-                        </a>
-                    @endcan
+                    {{-- Sub menu warehouse disembunyikan sesuai permintaan --}}
                 @elseif ($activeMenu === 'case')
                     @can('view-case')
                         <a href="{{ route('cases.index') }}" class="{{ request()->routeIs('cases.index') ? 'is-active' : '' }}">

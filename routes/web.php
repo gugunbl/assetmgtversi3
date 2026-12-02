@@ -11,6 +11,9 @@ use Illuminate\Support\Facades\Auth;
 
 Route::get('/', function () {
     if (Auth::check()) {
+        if (!session()->has('active_company_id')) {
+            return redirect()->route('companies.select');
+        }
         return Auth::user()->can('menu-dashboard') 
             ? redirect()->route('home') 
             : redirect()->route('home_user');
@@ -22,10 +25,27 @@ Auth::routes(['verify' => true]);
 
 /*
 |--------------------------------------------------------------------------
+| Authenticated Select Company Route (No company.context required)
+|--------------------------------------------------------------------------
+*/
+Route::get('/select-company', 'CompanyController@selectScreen')
+    ->middleware(['auth', 'verified'])
+    ->name('companies.select');
+
+/*
+|--------------------------------------------------------------------------
 | Authenticated & Verified Routes
 |--------------------------------------------------------------------------
 */
-Route::group(['middleware' => ['auth', 'verified']], function () {
+Route::group(['middleware' => ['auth', 'verified', 'company.context']], function () {
+
+    /*
+    |------------------------------------------------------------------
+    | MULTI-COMPANY
+    |------------------------------------------------------------------
+    */
+    Route::post('/companies/switch', 'CompanyController@switchCompany')->name('companies.switch');
+    Route::resource('companies', 'CompanyController')->except(['show', 'destroy']);
 
     /*
     |------------------------------------------------------------------
@@ -145,6 +165,7 @@ Route::group(['middleware' => ['auth', 'verified']], function () {
     Route::resource('post', 'PostController');
     Route::resource('project', 'ProjectController');
     Route::get('/projects/get-team-supports', 'ProjectController@getTeamSupports')->name('projects.get-team-supports');
+    Route::get('/projects/by-companies', 'ProjectController@getProjectsByCompany')->name('projects.by-companies');
     /*
     | Settings & Logs
     */

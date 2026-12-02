@@ -28,49 +28,58 @@ class HomeController extends Controller
         if (!auth()->user()->can('menu-dashboard')) {
             return redirect()->route('home_user');
         }
-// hari ini
-$today = Carbon::today();
 
-// batas akhir = akhir bulan + 5 bulan dari hari ini
-$endLimit = Carbon::today()
-    ->addMonthsNoOverflow(5)
-    ->endOfMonth();
+        $companyId = app(\App\Services\CompanyContext::class)->getActiveCompanyId();
 
-$maintenanceEndingSoon = DB::table('m_project')
-    ->select('id_project', 'customer', 'nama_project', 'tanggal_akhir_maintenance')
-    ->where('status_maintenance', 1)
-    ->whereBetween('tanggal_akhir_maintenance', [$today, $endLimit])
-    ->orderBy('tanggal_akhir_maintenance', 'asc')
-    ->get();
-    
-    
-    $totalPerTahun = DB::table('m_project')
-    ->select('tahun', DB::raw('count(*) as total'))
-    ->whereNotNull('tahun')
-    ->groupBy('tahun')
-    ->orderBy('tahun')
-    ->get();
-    // KPI
-    $totalImplementasiAktif = DB::table('m_project')
-        ->where('status_implementation', 1)
-        ->count();
+        // hari ini
+        $today = Carbon::today();
 
-    $totalMaintenanceAktif = DB::table('m_project')
-        ->where('status_maintenance', 1)
-        ->count();
+        // batas akhir = akhir bulan + 5 bulan dari hari ini
+        $endLimit = Carbon::today()
+            ->addMonthsNoOverflow(5)
+            ->endOfMonth();
 
-    $totalBAMaintenanceOnProgress = DB::table('project_top_maintenance')
-        ->where('status', '!=', 'paid')
-        ->where('periode_end', '<=', Carbon::today()->format('Y-m-d'))
-        ->count();
+        $maintenanceEndingSoon = DB::table('m_project')
+            ->select('id_project', 'customer', 'nama_project', 'tanggal_akhir_maintenance')
+            ->when($companyId, fn ($q) => $q->where('company_id', $companyId))
+            ->where('status_maintenance', 1)
+            ->whereBetween('tanggal_akhir_maintenance', [$today, $endLimit])
+            ->orderBy('tanggal_akhir_maintenance', 'asc')
+            ->get();
+            
+        $totalPerTahun = DB::table('m_project')
+            ->select('tahun', DB::raw('count(*) as total'))
+            ->when($companyId, fn ($q) => $q->where('company_id', $companyId))
+            ->whereNotNull('tahun')
+            ->groupBy('tahun')
+            ->orderBy('tahun')
+            ->get();
 
-    // DATA CHART (Stacked Column)
-    $chartRaw = DB::table('m_project')
-        ->select('tahun', 'customer', DB::raw('count(*) as total'))
-        ->whereNotNull('tahun')
-        ->groupBy('tahun', 'customer')
-        ->orderBy('tahun')
-        ->get();
+        // KPI
+        $totalImplementasiAktif = DB::table('m_project')
+            ->when($companyId, fn ($q) => $q->where('company_id', $companyId))
+            ->where('status_implementation', 1)
+            ->count();
+
+        $totalMaintenanceAktif = DB::table('m_project')
+            ->when($companyId, fn ($q) => $q->where('company_id', $companyId))
+            ->where('status_maintenance', 1)
+            ->count();
+
+        $totalBAMaintenanceOnProgress = DB::table('project_top_maintenance')
+            ->when($companyId, fn ($q) => $q->where('company_id', $companyId))
+            ->where('status', '!=', 'paid')
+            ->where('periode_end', '<=', Carbon::today()->format('Y-m-d'))
+            ->count();
+
+        // DATA CHART (Stacked Column)
+        $chartRaw = DB::table('m_project')
+            ->select('tahun', 'customer', DB::raw('count(*) as total'))
+            ->when($companyId, fn ($q) => $q->where('company_id', $companyId))
+            ->whereNotNull('tahun')
+            ->groupBy('tahun', 'customer')
+            ->orderBy('tahun')
+            ->get();
 
     // Olah data untuk Chart.js
     $years = $chartRaw->pluck('tahun')->unique()->values();
@@ -114,6 +123,7 @@ $maintenanceEndingSoon = DB::table('m_project')
     // TABLE MAINTENANCE PER CUSTOMER
     $maintenanceByCustomer = DB::table('m_project')
         ->select('customer', DB::raw('count(*) as total'))
+        ->when($companyId, fn ($q) => $q->where('company_id', $companyId))
         ->where('status_maintenance', 1)
         ->groupBy('customer')
         ->orderByDesc('total')
@@ -134,6 +144,7 @@ $maintenanceEndingSoon = DB::table('m_project')
     public function homeUser()
     {
         $user = auth()->user();
+        $companyId = app(\App\Services\CompanyContext::class)->getActiveCompanyId();
         $now = Carbon::now();
 
         // Get project IDs mapped to the logged-in user
@@ -142,8 +153,8 @@ $maintenanceEndingSoon = DB::table('m_project')
             ->pluck('id_project')
             ->toArray();
 
-        // Base query builder for cases (filtered by user's projects if any)
-        $caseQuery = DB::table('m_cases');
+        // Base query builder for cases (filtered by user's projects if any, and company)
+        $caseQuery = DB::table('m_cases')->when($companyId, fn ($q) => $q->where('company_id', $companyId));
         if (count($userProjectIds) > 0) {
             $caseQuery->whereIn('id_project', $userProjectIds);
         }
@@ -174,17 +185,20 @@ $maintenanceEndingSoon = DB::table('m_project')
 
         // 5. Project Maintenance Active (same as admin dashboard)
         $projectMaintenanceActive = DB::table('m_project')
+            ->when($companyId, fn ($q) => $q->where('company_id', $companyId))
             ->where('status_maintenance', 1)
             ->count();
 
         // 6. Manage Service - maintenance active + tipe = Manage Service
         $manageService = DB::table('m_project')
+            ->when($companyId, fn ($q) => $q->where('company_id', $companyId))
             ->where('status_maintenance', 1)
             ->where('tipe_maintenance', 'Manage Service')
             ->count();
 
         // 7. PM CM - maintenance active + tipe = PM-CM
         $pmCm = DB::table('m_project')
+            ->when($companyId, fn ($q) => $q->where('company_id', $companyId))
             ->where('status_maintenance', 1)
             ->where('tipe_maintenance', 'PM-CM')
             ->count();
@@ -227,6 +241,7 @@ $maintenanceEndingSoon = DB::table('m_project')
         // ========== PROJECT DENGAN TIKET OPEN ==========
         $openProjectQuery = DB::table('m_cases')
             ->join('m_project', 'm_cases.id_project', '=', 'm_project.id_project')
+            ->when($companyId, fn ($q) => $q->where('m_project.company_id', $companyId))
             ->select(
                 'm_project.id_project',
                 'm_project.nama_project',

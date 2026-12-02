@@ -5,7 +5,7 @@
     $uploadedCount = $teamFiles->whereNotNull('uploaded_file')->count();
     $totalTeams = $teamFiles->count();
     $completion = $totalTeams > 0 ? round(($uploadedCount / $totalTeams) * 100) : 0;
-    $nextcloudRoot = trim(config('filesystems.project_report_nextcloud_root', ''), '/');
+    $nextcloudRoot = $report->project->nextcloudRoot();
     $nextcloudSubdirectory = trim(config('filesystems.project_report_nextcloud_subdirectory', '30_Preventive_Maintenance'), '/');
     $nextcloudDirectory = collect([$nextcloudRoot, $report->project->link_dokumen ?? '', $nextcloudSubdirectory])
         ->filter(function ($segment) { return $segment !== null && $segment !== ''; })
@@ -38,7 +38,7 @@
         <section class="team-report-legacy">
             <div><i class="fas fa-info-circle"></i><span><strong>Ada satu file existing yang belum dipetakan</strong><small>{{ $report->uploaded_original_name ?: basename($report->uploaded_file) }}</small></span></div>
             <div class="team-report-legacy-actions">
-                <a href="{{ route('project.report.download', $report->id) }}" class="btn btn-sm btn-outline-primary"><i class="fas fa-eye mr-1"></i> Lihat file</a>
+                <a href="{{ route('project.report.download', $report->id) }}" class="btn btn-sm btn-outline-primary" data-loading-ignore><i class="fas fa-eye mr-1"></i> Lihat file</a>
                 @foreach($teamFiles->whereNull('uploaded_file') as $availableTeamFile)
                     <form method="POST" action="{{ route('project.report.team-file.assign-legacy', [$report->id, $availableTeamFile->id]) }}">
                         @csrf
@@ -77,7 +77,7 @@
 
                 <footer>
                     @if($hasFile)
-                        <a href="{{ route('project.report.team-file.download', [$report->id, $teamFile->id]) }}" class="btn btn-sm btn-outline-primary"><i class="fas fa-eye"></i> Lihat file</a>
+                        <a href="{{ route('project.report.team-file.download', [$report->id, $teamFile->id]) }}" class="btn btn-sm btn-outline-primary" data-loading-ignore><i class="fas fa-eye"></i> Lihat file</a>
                     @endif
                     <button type="button" class="btn btn-sm {{ $hasFile ? 'btn-light' : 'btn-primary' }}" data-toggle="modal" data-target="#teamReportModal{{ $teamFile->id }}">
                         <i class="fas {{ $hasFile ? 'fa-sync-alt' : 'fa-upload' }}"></i> {{ $hasFile ? 'Ganti' : 'Kelola file' }}

@@ -2,13 +2,17 @@
 
 namespace App;
 
+use App\Traits\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
 
 class ApFloor extends Model
 {
+    use BelongsToCompany;
+
     protected $table = 'ap_floors';
 
     protected $fillable = [
+        'company_id',
         'id_project',
         'id_lokasi',
         'nama_lantai',

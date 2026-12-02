@@ -44,8 +44,8 @@
             <div class="ba-filter-actions">
                 <button type="submit" class="btn btn-primary"><i class="fas fa-search"></i><span>Cari</span></button>
                 <a href="{{ route('project.ba.monitoring', ['tab' => $activeTab]) }}" class="btn btn-light" title="Reset filter"><i class="fas fa-undo"></i><span>Reset</span></a>
-                <a href="{{ route('project.ba.export.pdf', array_merge(request()->query(), ['tab' => $activeTab])) }}" class="btn btn-outline-danger"><i class="far fa-file-pdf"></i><span>PDF</span></a>
-                <a href="{{ route('project.ba.export.excel', array_merge(request()->query(), ['tab' => $activeTab])) }}" class="btn btn-outline-success"><i class="far fa-file-excel"></i><span>Excel</span></a>
+                <a href="{{ route('project.ba.export.pdf', array_merge(request()->query(), ['tab' => $activeTab])) }}" class="btn btn-outline-danger" data-loading-ignore><i class="far fa-file-pdf"></i><span>PDF</span></a>
+                <a href="{{ route('project.ba.export.excel', array_merge(request()->query(), ['tab' => $activeTab])) }}" class="btn btn-outline-success" data-loading-ignore><i class="far fa-file-excel"></i><span>Excel</span></a>
             </div>
         </form>
 
@@ -139,7 +139,7 @@
                                 @can('monitoring-laporan-upload-laporan')
                                     @if($ba->status === 'paid')
                                         @if($ba->uploaded_file)
-                                            <a href="{{ route('project.ba.download', $ba->id) }}" class="btn btn-sm btn-outline-primary"><i class="fas fa-eye"></i><span>Lihat file</span></a>
+                                            <a href="{{ route('project.ba.download', $ba->id) }}" class="btn btn-sm btn-outline-primary" data-loading-ignore><i class="fas fa-eye"></i><span>Lihat file</span></a>
                                             <a href="{{ route('project.ba.upload.form', $ba->id) }}" class="btn btn-sm btn-success"><i class="fas fa-sync-alt"></i><span>Ganti</span></a>
                                         @else
                                             <a href="{{ route('project.ba.upload.form', $ba->id) }}" class="btn btn-sm btn-primary"><i class="fas fa-cloud-upload-alt"></i><span>Upload BA</span></a>

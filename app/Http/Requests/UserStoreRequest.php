@@ -27,6 +27,8 @@ class UserStoreRequest extends FormRequest
             'name'=> 'required',
             'email' => 'required|unique:users,email|email',
             'password' => 'required|confirmed|min:6',
+            'company_id' => 'nullable|array',
+            'company_id.*' => 'exists:companies,id',
             'id_project' => 'nullable|array',
             'id_project.*' => 'exists:m_project,id_project'
         ];

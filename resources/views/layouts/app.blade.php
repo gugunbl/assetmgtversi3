@@ -137,6 +137,8 @@
     @endauth
 </div>
 
+@include('includes.loading-overlay')
+
 <script src="{{ asset('assets/vendor/jquery/dist/jquery.min.js') }}"></script>
 <script src="{{ asset('assets/vendor/bootstrap/dist/js/bootstrap.bundle.min.js') }}"></script>
 
@@ -153,6 +155,7 @@
 
 @livewireScripts
 @stack('scripts')
+<script src="{{ asset('assets/js/loading-overlay.js') }}?v={{ @filemtime(public_path('assets/js/loading-overlay.js')) ?: '1' }}"></script>
 
 </body>
 </html>

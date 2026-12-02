@@ -2,15 +2,18 @@
 
 namespace App;
 
+use App\Traits\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
 
 class Project extends Model
 {
-    //
+    use BelongsToCompany;
+
     protected $table = 'm_project';
     protected $primaryKey = 'id_project'; // Jika primary key bukan 'id'
     
     protected $fillable = [
+        'company_id',
         'id_project',
         'tahun',
         'nama_project',
@@ -39,7 +42,41 @@ class Project extends Model
         'project_report_total',
         'project_report_period_type',
         'tipe_maintenance',
+        'nextcloud_root',
+        'nextcloud_integration_id',
     ];
+
+    protected static function booted()
+    {
+        static::creating(function (Project $project) {
+            if (
+                $project->getAttribute('nextcloud_root') === null
+                || $project->getAttribute('nextcloud_integration_id') === null
+            ) {
+                $company = $project->relationLoaded('company')
+                    ? $project->getRelation('company')
+                    : $project->company;
+
+                if ($project->getAttribute('nextcloud_root') === null) {
+                    $project->nextcloud_root = $company
+                        ? $company->projectNextcloudRoot()
+                        : trim((string) config('filesystems.project_report_nextcloud_root', ''), '/');
+                }
+
+                if (
+                    $project->getAttribute('nextcloud_integration_id') === null
+                    && $company
+                ) {
+                    $integration = $company->currentNextcloudIntegration;
+                    if ($company->current_nextcloud_integration_id !== null && !$integration) {
+                        throw new \RuntimeException('Profil koneksi Nextcloud aktif untuk company tidak ditemukan.');
+                    }
+
+                    $project->nextcloud_integration_id = $integration ? $integration->id : null;
+                }
+            }
+        });
+    }
 
     public static function isValidNextcloudFolderName($folder)
     {
@@ -65,16 +102,73 @@ class Project extends Model
         ];
     }
 
+    public static function isValidNextcloudRoot($root)
+    {
+        $root = trim((string) $root, '/');
+        if ($root === '') {
+            return true;
+        }
+
+        foreach (explode('/', $root) as $segment) {
+            if (!static::isValidNextcloudFolderName($segment)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    public function nextcloudRoot()
+    {
+        $snapshot = $this->getAttribute('nextcloud_root');
+        if ($snapshot !== null) {
+            return trim((string) $snapshot, '/');
+        }
+
+        $company = $this->relationLoaded('company')
+            ? $this->getRelation('company')
+            : $this->company;
+
+        return $company
+            ? $company->projectNextcloudRoot()
+            : trim((string) config('filesystems.project_report_nextcloud_root', ''), '/');
+    }
+
+    public function nextcloudIntegration()
+    {
+        return $this->belongsTo(CompanyNextcloudIntegration::class, 'nextcloud_integration_id')
+            ->where('company_id', $this->company_id);
+    }
+
+    public function nextcloudBrowserUrl()
+    {
+        $integration = $this->relationLoaded('nextcloudIntegration')
+            ? $this->getRelation('nextcloudIntegration')
+            : $this->nextcloudIntegration;
+
+        if ($integration) {
+            return trim((string) $integration->browser_url);
+        }
+
+        return $this->getAttribute('nextcloud_integration_id') !== null
+            ? ''
+            : trim((string) config('filesystems.project_report_nextcloud_browser_url', ''));
+    }
+
     public function getLinkDokumenUrlAttribute()
     {
-        $browserUrl = trim(config('filesystems.project_report_nextcloud_browser_url', ''));
+        $browserUrl = $this->nextcloudBrowserUrl();
         $folder = (string) $this->link_dokumen;
 
         if ($browserUrl === '' || !static::isValidNextcloudFolderName($folder)) {
             return null;
         }
 
-        $root = trim(config('filesystems.project_report_nextcloud_root', ''), '/');
+        $root = $this->nextcloudRoot();
+        if (!static::isValidNextcloudRoot($root)) {
+            return null;
+        }
+
         $path = '/' . ($root !== '' ? $root . '/' : '') . $folder;
 
         return rtrim($browserUrl, '/') . '/?dir=' . rawurlencode($path);

@@ -199,7 +199,7 @@
                                         @if($expectedTeamCount > 0)
                                             <a href="{{ route('project.report.upload.form', $report->id) }}" class="btn btn-sm {{ $uploadedTeamCount === $expectedTeamCount ? 'btn-success' : 'btn-primary' }}"><i class="fas fa-users"></i><span>Kelola {{ $uploadedTeamCount }}/{{ $expectedTeamCount }}</span></a>
                                         @elseif($report->uploaded_file)
-                                            <a href="{{ route('project.report.download', $report->id) }}" class="btn btn-sm btn-outline-primary"><i class="fas fa-eye"></i><span>Lihat file</span></a>
+                                            <a href="{{ route('project.report.download', $report->id) }}" class="btn btn-sm btn-outline-primary" data-loading-ignore><i class="fas fa-eye"></i><span>Lihat file</span></a>
                                             <a href="{{ route('project.report.upload.form', $report->id) }}" class="btn btn-sm btn-success"><i class="fas fa-sync-alt"></i><span>Ganti</span></a>
                                         @else
                                             <a href="{{ route('project.report.upload.form', $report->id) }}" class="btn btn-sm btn-success"><i class="fas fa-upload"></i><span>Upload</span></a>

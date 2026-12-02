@@ -16,7 +16,7 @@
                         <a href="{{ route('cases.index') }}" class="btn btn-sm btn-secondary">Kembali</a>
                         <a href="{{ route('cases.edit', $case->id_case) }}" class="btn btn-sm btn-warning">Edit</a>
                         @if($case->type === 'Relokasi/Reposisi')
-                            <a href="{{ route('cases.relocation-ba.download', $case->id_case) }}" class="btn btn-sm btn-primary">
+                            <a href="{{ route('cases.relocation-ba.download', $case->id_case) }}" class="btn btn-sm btn-primary" data-loading-ignore>
                                 <i class="fas fa-file-download mr-1"></i> Download Draft BA
                             </a>
                         @endif

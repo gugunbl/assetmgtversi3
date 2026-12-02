@@ -288,6 +288,7 @@ class CaseController extends Controller
     {
         $caseModel = MCase::findOrFail($case);
         $this->authorizeCaseAccess($caseModel);
+        $caseModel->loadMissing('project');
 
         $caseDocument = CaseDocument::where('case_id', $caseModel->id_case)
             ->whereKey($document)
@@ -303,7 +304,7 @@ class CaseController extends Controller
 
         if ($caseDocument->disk === 'nextcloud') {
             try {
-                $response = app(NextcloudWebDav::class)->download($caseDocument->path);
+                $response = app(NextcloudWebDav::class)->download($caseDocument->path, $caseModel->project);
             } catch (NextcloudWebDavException $e) {
                 abort($e->getStatusCode() === 404 ? 404 : 502, $e->getMessage());
             }

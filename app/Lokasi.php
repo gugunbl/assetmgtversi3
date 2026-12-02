@@ -2,14 +2,18 @@
 
 namespace App;
 
+use App\Traits\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
 
 class Lokasi extends Model
 {
+    use BelongsToCompany;
+
     protected $table = 'm_lokasi';
     protected $primaryKey = 'id_lokasi';
 
     protected $fillable = [
+        'company_id',
         'nama_lokasi',
         'alamat',
         'keterangan',

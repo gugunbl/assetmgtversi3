@@ -2,13 +2,17 @@
 
 namespace App;
 
+use App\Traits\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
 
 class DailyMonitoring extends Model
 {
+    use BelongsToCompany;
+
     protected $table = 'daily_monitorings';
 
     protected $fillable = [
+        'company_id',
         'id_project',
         'site_environment_name',
         'report_name',

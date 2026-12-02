@@ -2,6 +2,8 @@
 
 namespace Tests\Unit;
 
+use App\Company;
+use App\CompanyNextcloudIntegration;
 use App\Project;
 use App\ProjectReport;
 use App\ProjectTopMaintenance;
@@ -28,6 +30,116 @@ class NextcloudWebDavTest extends TestCase
             'IT PMO/Project/2025_VDI_Phase2/30_Preventive_Maintenance/report-42.pdf',
             $service->reportPath($report)
         );
+    }
+
+    public function test_report_path_uses_project_root_snapshot_instead_of_company_default()
+    {
+        $this->configureNextcloud();
+        $report = $this->makeReport('2025_VDI_Phase2');
+        $report->project->nextcloud_root = 'Company B/Project Files';
+        $report->project->setRelation('company', new Company([
+            'settings' => ['project_nextcloud_root' => 'Company B/Updated Root'],
+        ]));
+
+        $service = new NextcloudWebDav($this->client([new Response(201)]));
+
+        $this->assertSame(
+            'Company B/Project Files/2025_VDI_Phase2/30_Preventive_Maintenance/report-42.pdf',
+            $service->reportPath($report)
+        );
+    }
+
+    public function test_project_uses_company_root_when_no_snapshot_exists()
+    {
+        $this->configureNextcloud();
+        $project = new Project();
+        $project->setRelation('company', new Company([
+            'settings' => ['project_nextcloud_root' => 'Company A/Projects'],
+        ]));
+
+        $this->assertSame('Company A/Projects', $project->nextcloudRoot());
+    }
+
+    public function test_nextcloud_root_rejects_traversal_and_empty_segments()
+    {
+        $this->assertFalse(Project::isValidNextcloudRoot('Company/../Projects'));
+        $this->assertFalse(Project::isValidNextcloudRoot('Company//Projects'));
+        $this->assertTrue(Project::isValidNextcloudRoot('Company/Projects'));
+    }
+
+    public function test_project_browser_url_uses_root_snapshot()
+    {
+        $project = new Project();
+        $project->link_dokumen = '2025_VDI_Phase2';
+        $project->nextcloud_root = 'Company A/Projects';
+        $project->nextcloud_integration_id = 17;
+        $project->setRelation('nextcloudIntegration', new CompanyNextcloudIntegration([
+            'browser_url' => 'https://cloud-b.example/apps/files',
+        ]));
+
+        $this->assertSame(
+            'https://cloud-b.example/apps/files/?dir=%2FCompany%20A%2FProjects%2F2025_VDI_Phase2',
+            $project->link_dokumen_url
+        );
+    }
+
+    public function test_upload_uses_company_integration_credentials_and_keeps_password_encrypted()
+    {
+        $this->configureNextcloud();
+        $integration = new CompanyNextcloudIntegration([
+            'company_id' => 12,
+            'webdav_url' => 'https://cloud-b.example/remote.php/dav/files',
+            'browser_url' => 'https://cloud-b.example/apps/files',
+            'username' => 'company-b-user',
+            'password' => 'company-b-app-password',
+        ]);
+        $project = new Project();
+        $project->company_id = 12;
+        $project->nextcloud_integration_id = 17;
+        $project->setRelation('nextcloudIntegration', $integration);
+
+        $history = [];
+        $service = new NextcloudWebDav($this->client([new Response(201)], $history));
+        $temporaryFile = tempnam(sys_get_temp_dir(), 'nextcloud-company-test');
+        file_put_contents($temporaryFile, 'pdf content');
+
+        try {
+            $service->upload($temporaryFile, 'Company B/Project/report.pdf', $project);
+        } finally {
+            unlink($temporaryFile);
+        }
+
+        $this->assertSame(
+            'https://cloud-b.example/remote.php/dav/files/company-b-user/Company%20B/Project/report.pdf',
+            (string) $history[0]['request']->getUri()
+        );
+        $this->assertSame(
+            'Basic ' . base64_encode('company-b-user:company-b-app-password'),
+            $history[0]['request']->getHeaderLine('Authorization')
+        );
+        $this->assertNotSame('company-b-app-password', $integration->getAttributes()['password']);
+        $this->assertSame('company-b-app-password', $integration->password);
+        $this->assertArrayNotHasKey('password', $integration->toArray());
+    }
+
+    public function test_webdav_rejects_an_integration_owned_by_another_company()
+    {
+        $this->configureNextcloud();
+        $integration = new CompanyNextcloudIntegration([
+            'company_id' => 13,
+            'webdav_url' => 'https://cloud-b.example/remote.php/dav/files',
+            'browser_url' => 'https://cloud-b.example/apps/files',
+            'username' => 'company-b-user',
+            'password' => 'company-b-app-password',
+        ]);
+        $project = new Project();
+        $project->company_id = 12;
+        $project->nextcloud_integration_id = 17;
+        $project->setRelation('nextcloudIntegration', $integration);
+        $service = new NextcloudWebDav($this->client([]));
+
+        $this->expectException(NextcloudWebDavException::class);
+        $service->fileMetadata('Company B/Project/file.pdf', $project);
     }
 
     public function test_upload_filename_uses_upload_date_project_report_number_and_period()
@@ -104,9 +216,10 @@ class NextcloudWebDavTest extends TestCase
         $service = new NextcloudWebDav($this->client([new Response(201)], $history));
         $temporaryFile = tempnam(sys_get_temp_dir(), 'nextcloud-test');
         file_put_contents($temporaryFile, 'pdf content');
+        $project = new Project();
 
         try {
-            $service->upload($temporaryFile, 'IT PMO/Project/2025_VDI_Phase2/report-42.pdf');
+            $service->upload($temporaryFile, 'IT PMO/Project/2025_VDI_Phase2/report-42.pdf', $project);
         } finally {
             unlink($temporaryFile);
         }
@@ -131,7 +244,10 @@ class NextcloudWebDavTest extends TestCase
         }
         $service = new NextcloudWebDav($this->client($responses, $history));
 
-        $service->ensureProjectFolders('2026_Project Baru');
+        $project = new Project();
+        $project->link_dokumen = '2026_Project Baru';
+        $project->nextcloud_root = 'Company A/Projects';
+        $service->ensureProjectFolders($project);
 
         $expectedMethods = [];
         for ($i = 0; $i < $directoryCount; $i++) {
@@ -142,23 +258,23 @@ class NextcloudWebDavTest extends TestCase
             return $item['request']->getMethod();
         }, $history));
         $this->assertSame(
-            'https://cloud.example/remote.php/dav/files/pmomaintenance/IT%20PMO/Project/2026_Project%20Baru',
+            'https://cloud.example/remote.php/dav/files/pmomaintenance/Company%20A/Projects/2026_Project%20Baru',
             (string) $history[1]['request']->getUri()
         );
         $this->assertSame(
-            'https://cloud.example/remote.php/dav/files/pmomaintenance/IT%20PMO/Project/2026_Project%20Baru/01.%20DOKUMEN%20AWAL',
+            'https://cloud.example/remote.php/dav/files/pmomaintenance/Company%20A/Projects/2026_Project%20Baru/01.%20DOKUMEN%20AWAL',
             (string) $history[3]['request']->getUri()
         );
         $this->assertSame(
-            'https://cloud.example/remote.php/dav/files/pmomaintenance/IT%20PMO/Project/2026_Project%20Baru/13.%20BERITA%20ACARA',
+            'https://cloud.example/remote.php/dav/files/pmomaintenance/Company%20A/Projects/2026_Project%20Baru/13.%20BERITA%20ACARA',
             (string) $history[27]['request']->getUri()
         );
         $this->assertSame(
-            'https://cloud.example/remote.php/dav/files/pmomaintenance/IT%20PMO/Project/2026_Project%20Baru/30_Preventive_Maintenance',
+            'https://cloud.example/remote.php/dav/files/pmomaintenance/Company%20A/Projects/2026_Project%20Baru/30_Preventive_Maintenance',
             (string) $history[29]['request']->getUri()
         );
         $this->assertSame(
-            'https://cloud.example/remote.php/dav/files/pmomaintenance/IT%20PMO/Project/2026_Project%20Baru/31_Document_Maintenance',
+            'https://cloud.example/remote.php/dav/files/pmomaintenance/Company%20A/Projects/2026_Project%20Baru/31_Document_Maintenance',
             (string) $history[31]['request']->getUri()
         );
     }
@@ -173,7 +289,9 @@ class NextcloudWebDavTest extends TestCase
         }, range(1, $directoryCount));
         $service = new NextcloudWebDav($this->client($responses, $history));
 
-        $service->ensureProjectFolders('2026_Project_Existing');
+        $project = new Project();
+        $project->link_dokumen = '2026_Project_Existing';
+        $service->ensureProjectFolders($project);
 
         $this->assertSame(array_fill(0, $directoryCount, 'PROPFIND'), array_map(function ($item) {
             return $item['request']->getMethod();
@@ -200,7 +318,10 @@ class NextcloudWebDavTest extends TestCase
         $xml = '<?xml version="1.0"?><d:multistatus xmlns:d="DAV:"><d:response><d:propstat><d:prop><d:getcontentlength>73400320</d:getcontentlength><d:getcontenttype>application/pdf</d:getcontenttype><d:resourcetype/></d:prop></d:propstat></d:response></d:multistatus>';
         $service = new NextcloudWebDav($this->client([new Response(207, ['Content-Type' => 'application/xml'], $xml)], $history));
 
-        $metadata = $service->fileMetadata('IT PMO/Project/2025_VDI/30_Preventive_Maintenance/Laporan Besar.pdf');
+        $metadata = $service->fileMetadata(
+            'IT PMO/Project/2025_VDI/30_Preventive_Maintenance/Laporan Besar.pdf',
+            new Project()
+        );
 
         $this->assertTrue($metadata['exists']);
         $this->assertFalse($metadata['is_collection']);
@@ -215,7 +336,10 @@ class NextcloudWebDavTest extends TestCase
         $this->configureNextcloud();
         $service = new NextcloudWebDav($this->client([new Response(404)]));
 
-        $metadata = $service->fileMetadata('IT PMO/Project/2025_VDI/30_Preventive_Maintenance/Tidak Ada.pdf');
+        $metadata = $service->fileMetadata(
+            'IT PMO/Project/2025_VDI/30_Preventive_Maintenance/Tidak Ada.pdf',
+            new Project()
+        );
 
         $this->assertFalse($metadata['exists']);
         $this->assertNull($metadata['size']);
@@ -259,9 +383,10 @@ class NextcloudWebDavTest extends TestCase
         ]));
         $temporaryFile = tempnam(sys_get_temp_dir(), 'nextcloud-test');
         file_put_contents($temporaryFile, 'pdf content');
+        $project = new Project();
 
         try {
-            $service->upload($temporaryFile, 'IT PMO/Project/2025_VDI_Phase2/report-42.pdf');
+            $service->upload($temporaryFile, 'IT PMO/Project/2025_VDI_Phase2/report-42.pdf', $project);
         } finally {
             unlink($temporaryFile);
         }
@@ -275,7 +400,7 @@ class NextcloudWebDavTest extends TestCase
         $history = [];
         $service = new NextcloudWebDav($this->client([new Response(204)], $history));
 
-        $service->delete('IT PMO/Project/2025_VDI_Phase2/report-42.pdf');
+        $service->delete('IT PMO/Project/2025_VDI_Phase2/report-42.pdf', new Project());
 
         $this->assertSame('DELETE', $history[0]['request']->getMethod());
         $this->assertSame(

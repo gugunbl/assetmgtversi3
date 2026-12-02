@@ -86,11 +86,11 @@ class LoginController extends Controller
         if ($authenticated) {
             $userStatus = Auth::User()->status;
             if ($userStatus == 1) {
-                if (Auth::user()->can('menu-dashboard')) {
-                    return redirect()->intended(url('/home'));
-                } else {
-                    return redirect()->intended(url('/home_user'));
-                }
+                // Clear any leftover company session from previous user
+                session()->forget('active_company_id');
+
+                // Redirect to company selection screen
+                return redirect()->route('companies.select');
             } else {
                 Auth::logout();
                 flash('You are temporary blocked. please contact to admin')->warning();

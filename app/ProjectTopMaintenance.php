@@ -5,14 +5,18 @@
 namespace App;
 
 use App\Support\NextcloudFilename;
+use App\Traits\BelongsToCompany;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 
 class ProjectTopMaintenance extends Model
 {
+    use BelongsToCompany;
+
     protected $table = 'project_top_maintenance';
 
     protected $fillable = [
+        'company_id',
         'project_id',
         'top_ke',
         'periode_start',

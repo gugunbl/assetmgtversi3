@@ -2,14 +2,18 @@
 
 namespace App;
 
+use App\Traits\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
 
 class MCase extends Model
 {
+    use BelongsToCompany;
+
     protected $table = 'm_cases';
     protected $primaryKey = 'id_case';
 
     protected $fillable = [
+        'company_id',
         'id_project',
         'user_id',
         'type',

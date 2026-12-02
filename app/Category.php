@@ -2,19 +2,21 @@
 
 namespace App;
 
+use App\Traits\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
 use Spatie\Activitylog\LogOptions;
 use Spatie\Activitylog\Traits\LogsActivity;
 
 class Category extends Model
 {
+    use BelongsToCompany;
+    use LogsActivity;
+
     protected $table = 'categories';
 
     protected $primaryKey = 'id'; // Jika primary key bukan 'id'
 
-    use LogsActivity;
-
-    protected $fillable = ['category_name', 'id', 'status', 'user_id'];
+    protected $fillable = ['company_id', 'category_name', 'id', 'status', 'user_id'];
 
     public function getActivitylogOptions(): LogOptions
     {

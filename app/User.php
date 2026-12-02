@@ -21,7 +21,7 @@ class User extends Authenticatable implements MustVerifyEmail
      * @var array
      */
     protected $fillable = [
-        'name', 'email', 'password', 'phone_number', 'profile_photo', 'status', 'id_project'];
+        'name', 'email', 'password', 'phone_number', 'profile_photo', 'status', 'id_project', 'email_verified_at'];
 
     /**
      * The attributes that should be hidden for arrays.
@@ -72,6 +72,18 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasMany('App\Post');
     }
 
+    public function companies()
+    {
+        return $this->belongsToMany(Company::class, 'company_user')
+            ->withPivot(['role', 'is_active'])
+            ->withTimestamps();
+    }
+
+    public function currentCompany()
+    {
+        return app(\App\Services\CompanyContext::class)->getActiveCompany();
+    }
+
     public function projects()
     {
         return $this->belongsToMany(Project::class, 'project_user', 'user_id', 'id_project');
@@ -95,6 +107,30 @@ class User extends Authenticatable implements MustVerifyEmail
         } catch (\Throwable $e) {
             return false;
         }
+    }
+
+    /**
+     * Check if user is a platform-wide Super Admin.
+     * Platform Super Admin is the master administrator who can access and switch to ANY company.
+     * Company Admin is a user who may have the super-admin role within their company,
+     * but is strictly limited to their assigned company memberships.
+     */
+    public function isPlatformSuperAdmin(): bool
+    {
+        if (!$this->isSuperAdmin()) {
+            return false;
+        }
+
+        // Master platform admin is User ID 1 or a super-admin who is explicitly assigned to ALL companies
+        if ((int) $this->id === 1) {
+            return true;
+        }
+
+        // If user is super-admin and has no company restriction (all companies in company_user)
+        $totalCompanies = \App\Company::where('is_active', true)->count();
+        $userCompaniesCount = $this->companies()->where('companies.is_active', true)->count();
+
+        return $totalCompanies > 0 && $userCompaniesCount >= $totalCompanies;
     }
 
     public function canEditProject(Project $project)

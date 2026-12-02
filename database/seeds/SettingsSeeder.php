@@ -12,11 +12,6 @@ class SettingsSeeder extends Seeder
      */
     public function run()
     {
-        Setting::set('company_name', 'Inventory Management');
-        Setting::set('company_email', 'help@email.com');
-        Setting::set('company_phone', '+98765432111');
-        Setting::set('company_address', 'Bikaner');
-        Setting::set('company_city', 'Bikaner');
         Setting::set('company_currency_symbol', '₹');
         Setting::set('record_per_page', 15);
         Setting::set('default_role', 2);

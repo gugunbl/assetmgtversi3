@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Http\Controllers\ProjectController;
+use App\Project;
 use App\ProjectReport;
 use App\ProjectReportTeamFile;
 use App\Services\NextcloudWebDav;
@@ -103,7 +104,7 @@ class ProjectReportNextcloudRegistrationTest extends TestCase
         $path = 'IT PMO/Project/2026_Project_Besar/30_Preventive_Maintenance/' . $fileName;
         $nextcloud = Mockery::mock(NextcloudWebDav::class);
         $nextcloud->shouldReceive('reportPath')->once()->andReturn($path);
-        $nextcloud->shouldReceive('fileMetadata')->once()->with($path)->andReturn([
+        $nextcloud->shouldReceive('fileMetadata')->once()->with($path, Mockery::type(Project::class))->andReturn([
             'exists' => true,
             'is_collection' => false,
             'size' => 73400320,
@@ -166,7 +167,7 @@ class ProjectReportNextcloudRegistrationTest extends TestCase
         $path = 'IT PMO/Project/2026_Project_Besar/30_Preventive_Maintenance/' . $fileName;
         $nextcloud = Mockery::mock(NextcloudWebDav::class);
         $nextcloud->shouldReceive('reportTeamPath')->once()->andReturn($path);
-        $nextcloud->shouldReceive('fileMetadata')->once()->with($path)->andReturn([
+        $nextcloud->shouldReceive('fileMetadata')->once()->with($path, Mockery::type(Project::class))->andReturn([
             'exists' => true,
             'is_collection' => false,
             'size' => 104857600,

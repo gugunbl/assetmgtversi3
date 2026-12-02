@@ -2,14 +2,18 @@
 
 namespace App;
 
+use App\Traits\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
 
 class Warehouse extends Model
 {
+    use BelongsToCompany;
+
     protected $table = 't_warehouse';
     protected $primaryKey = 'id_transaksi';
 
     protected $fillable = [
+        'company_id',
         'no_dokumen',
         'id_project',
         'jenis_dokumen',
