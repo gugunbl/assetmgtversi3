@@ -14,7 +14,7 @@ class AddTopMaintenanceNotesField extends Migration
     public function up()
     {
         Schema::table('m_project', function (Blueprint $table) {
-            if (!Schema::hasColumn('m_project', 'top_maintenance_notes')) {
+            if (! Schema::hasColumn('m_project', 'top_maintenance_notes')) {
                 $table->text('top_maintenance_notes')->nullable()->after('top_maintenance_signer_total');
             }
         });
@@ -27,10 +27,6 @@ class AddTopMaintenanceNotesField extends Migration
      */
     public function down()
     {
-        Schema::table('m_project', function (Blueprint $table) {
-            if (Schema::hasColumn('m_project', 'top_maintenance_notes')) {
-                $table->dropColumn('top_maintenance_notes');
-            }
-        });
+        // The column may have existed before this migration was recorded.
     }
 }

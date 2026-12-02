@@ -13,29 +13,24 @@ class CreateProjectReportsTable extends Migration
      */
     public function up()
     {
-        Schema::create('project_reports', function (Blueprint $table) {
-            $table->id();
-            $table->unsignedBigInteger('project_id'); // Foreign key mapping to m_project.id_project? 
-            // Note: m_project PK is id_project, check if it's bigInt. Usually it is. 
-            // But let's check m_project migration or structure if possible. 
-            // The Project model says protected $primaryKey = 'id_project';
-            // Let's assume standard integer or bigInteger.
-            
-            $table->integer('report_ke');
-            $table->date('period_start')->nullable();
-            $table->date('period_end')->nullable();
-            $table->date('submission_date')->nullable();
-            $table->string('status')->default('progress'); // progress, submitted, signoff
-            $table->text('keterangan')->nullable();
-            $table->timestamps();
+        if (! Schema::hasTable('project_reports')) {
+            Schema::create('project_reports', function (Blueprint $table) {
+                $table->id();
+                $table->unsignedBigInteger('project_id');
+                $table->integer('report_ke');
+                $table->date('period_start')->nullable();
+                $table->date('period_end')->nullable();
+                $table->date('submission_date')->nullable();
+                $table->string('status')->default('progress');
+                $table->timestamps();
+            });
+        }
 
-            // Index/FK
-            // $table->foreign('project_id')->references('id_project')->on('m_project')->onDelete('cascade');
-        });
-
-        Schema::table('m_project', function (Blueprint $table) {
-            $table->integer('project_report_total')->default(0)->nullable();
-        });
+        if (! Schema::hasColumn('m_project', 'project_report_total')) {
+            Schema::table('m_project', function (Blueprint $table) {
+                $table->integer('project_report_total')->default(0)->nullable();
+            });
+        }
     }
 
     /**
@@ -45,9 +40,6 @@ class CreateProjectReportsTable extends Migration
      */
     public function down()
     {
-        Schema::table('m_project', function (Blueprint $table) {
-            $table->dropColumn('project_report_total');
-        });
-        Schema::dropIfExists('project_reports');
+        // Tables may have existed before this migration was recorded.
     }
 }

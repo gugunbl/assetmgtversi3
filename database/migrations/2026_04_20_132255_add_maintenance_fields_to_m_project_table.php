@@ -13,9 +13,11 @@ class AddMaintenanceFieldsToMProjectTable extends Migration
      */
     public function up()
     {
-        Schema::table('m_project', function (Blueprint $table) {
-            $table->string('tipe_maintenance')->nullable()->after('status_maintenance');
-        });
+        if (! Schema::hasColumn('m_project', 'tipe_maintenance')) {
+            Schema::table('m_project', function (Blueprint $table) {
+                $table->string('tipe_maintenance')->nullable()->after('status_maintenance');
+            });
+        }
     }
 
     /**
@@ -25,8 +27,6 @@ class AddMaintenanceFieldsToMProjectTable extends Migration
      */
     public function down()
     {
-        Schema::table('m_project', function (Blueprint $table) {
-            $table->dropColumn(['tipe_maintenance']);
-        });
+        // The column may have existed before this migration was recorded.
     }
 }

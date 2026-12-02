@@ -13,9 +13,11 @@ class AddKeteranganToProjectReportsTable extends Migration
      */
     public function up()
     {
-        Schema::table('project_reports', function (Blueprint $table) {
-            $table->text('keterangan')->nullable();
-        });
+        if (! Schema::hasColumn('project_reports', 'keterangan')) {
+            Schema::table('project_reports', function (Blueprint $table) {
+                $table->text('keterangan')->nullable();
+            });
+        }
     }
 
     /**
@@ -25,8 +27,6 @@ class AddKeteranganToProjectReportsTable extends Migration
      */
     public function down()
     {
-        Schema::table('project_reports', function (Blueprint $table) {
-            $table->dropColumn('keterangan');
-        });
+        // The column may have existed before this migration was recorded.
     }
 }

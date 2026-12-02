@@ -13,15 +13,21 @@ class ModifyMPerangkatTable extends Migration
      */
     public function up()
     {
-        Schema::table('m_perangkat', function (Blueprint $table) {
-            $table->string('dimensi')->nullable()->after('jenis');
-            $table->string('koordinat')->nullable()->after('dimensi');
-            $table->unsignedBigInteger('id_lokasi')->nullable()->after('site');
-            $table->string('status_server')->nullable()->after('status');
-            $table->unsignedBigInteger('id_warehouse_transaksi')->nullable()->after('id_project');
-            $table->string('upload_do')->nullable()->after('keterangan');
-            $table->string('type_lisensi')->nullable()->after('upload_do');
-        });
+        $columns = [
+            'dimensi' => fn (Blueprint $table) => $table->string('dimensi')->nullable()->after('jenis'),
+            'koordinat' => fn (Blueprint $table) => $table->string('koordinat')->nullable()->after('dimensi'),
+            'id_lokasi' => fn (Blueprint $table) => $table->unsignedBigInteger('id_lokasi')->nullable()->after('site'),
+            'status_server' => fn (Blueprint $table) => $table->string('status_server')->nullable()->after('status'),
+            'id_warehouse_transaksi' => fn (Blueprint $table) => $table->unsignedBigInteger('id_warehouse_transaksi')->nullable()->after('id_project'),
+            'upload_do' => fn (Blueprint $table) => $table->string('upload_do')->nullable()->after('keterangan'),
+            'type_lisensi' => fn (Blueprint $table) => $table->string('type_lisensi')->nullable()->after('upload_do'),
+        ];
+
+        foreach ($columns as $column => $definition) {
+            if (! Schema::hasColumn('m_perangkat', $column)) {
+                Schema::table('m_perangkat', $definition);
+            }
+        }
     }
 
     /**
@@ -31,11 +37,6 @@ class ModifyMPerangkatTable extends Migration
      */
     public function down()
     {
-        Schema::table('m_perangkat', function (Blueprint $table) {
-            $table->dropColumn([
-                'dimensi', 'koordinat', 'id_lokasi', 'status_server', 
-                'id_warehouse_transaksi', 'upload_do', 'type_lisensi'
-            ]);
-        });
+        // Columns may have existed before this migration was recorded.
     }
 }

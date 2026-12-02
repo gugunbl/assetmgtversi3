@@ -13,10 +13,17 @@ class AddSikHostnameToMPerangkatTable extends Migration
      */
     public function up()
     {
-        Schema::table('m_perangkat', function (Blueprint $table) {
-            $table->string('sik')->nullable()->after('serialnumber');
-            $table->string('hostname')->nullable()->after('sik');
-        });
+        if (! Schema::hasColumn('m_perangkat', 'sik')) {
+            Schema::table('m_perangkat', function (Blueprint $table) {
+                $table->string('sik')->nullable()->after('serialnumber');
+            });
+        }
+
+        if (! Schema::hasColumn('m_perangkat', 'hostname')) {
+            Schema::table('m_perangkat', function (Blueprint $table) {
+                $table->string('hostname')->nullable()->after('sik');
+            });
+        }
     }
 
     /**
@@ -26,8 +33,6 @@ class AddSikHostnameToMPerangkatTable extends Migration
      */
     public function down()
     {
-        Schema::table('m_perangkat', function (Blueprint $table) {
-            $table->dropColumn(['sik', 'hostname']);
-        });
+        // Columns may have existed before this migration was recorded.
     }
 }

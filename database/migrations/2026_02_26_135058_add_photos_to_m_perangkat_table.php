@@ -13,11 +13,17 @@ class AddPhotosToMPerangkatTable extends Migration
      */
     public function up()
     {
-        Schema::table('m_perangkat', function (Blueprint $table) {
-            $table->string('foto_1')->nullable()->after('upload_do');
-            $table->string('foto_2')->nullable()->after('foto_1');
-            $table->string('foto_3')->nullable()->after('foto_2');
-        });
+        $columns = [
+            'foto_1' => fn (Blueprint $table) => $table->string('foto_1')->nullable()->after('upload_do'),
+            'foto_2' => fn (Blueprint $table) => $table->string('foto_2')->nullable()->after('foto_1'),
+            'foto_3' => fn (Blueprint $table) => $table->string('foto_3')->nullable()->after('foto_2'),
+        ];
+
+        foreach ($columns as $column => $definition) {
+            if (! Schema::hasColumn('m_perangkat', $column)) {
+                Schema::table('m_perangkat', $definition);
+            }
+        }
     }
 
     /**
@@ -27,8 +33,6 @@ class AddPhotosToMPerangkatTable extends Migration
      */
     public function down()
     {
-        Schema::table('m_perangkat', function (Blueprint $table) {
-            $table->dropColumn(['foto_1', 'foto_2', 'foto_3']);
-        });
+        // Columns may have existed before this migration was recorded.
     }
 }

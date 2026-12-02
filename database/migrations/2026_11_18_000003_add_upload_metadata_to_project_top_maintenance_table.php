@@ -8,25 +8,23 @@ class AddUploadMetadataToProjectTopMaintenanceTable extends Migration
 {
     public function up()
     {
-        Schema::table('project_top_maintenance', function (Blueprint $table) {
-            $table->text('uploaded_file')->nullable()->after('signers');
-            $table->string('uploaded_disk', 40)->nullable()->after('uploaded_file');
-            $table->text('uploaded_original_name')->nullable()->after('uploaded_disk');
-            $table->timestamp('uploaded_at')->nullable()->after('uploaded_original_name');
-            $table->unsignedBigInteger('uploaded_by')->nullable()->after('uploaded_at');
-        });
+        $columns = [
+            'uploaded_file' => fn (Blueprint $table) => $table->text('uploaded_file')->nullable()->after('signers'),
+            'uploaded_disk' => fn (Blueprint $table) => $table->string('uploaded_disk', 40)->nullable()->after('uploaded_file'),
+            'uploaded_original_name' => fn (Blueprint $table) => $table->text('uploaded_original_name')->nullable()->after('uploaded_disk'),
+            'uploaded_at' => fn (Blueprint $table) => $table->timestamp('uploaded_at')->nullable()->after('uploaded_original_name'),
+            'uploaded_by' => fn (Blueprint $table) => $table->unsignedBigInteger('uploaded_by')->nullable()->after('uploaded_at'),
+        ];
+
+        foreach ($columns as $column => $definition) {
+            if (! Schema::hasColumn('project_top_maintenance', $column)) {
+                Schema::table('project_top_maintenance', $definition);
+            }
+        }
     }
 
     public function down()
     {
-        Schema::table('project_top_maintenance', function (Blueprint $table) {
-            $table->dropColumn([
-                'uploaded_file',
-                'uploaded_disk',
-                'uploaded_original_name',
-                'uploaded_at',
-                'uploaded_by',
-            ]);
-        });
+        // Columns may have existed before this migration was recorded.
     }
 }

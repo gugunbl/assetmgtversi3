@@ -1,8 +1,6 @@
 <?php
 
 use Illuminate\Database\Migrations\Migration;
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\DB;
 
 class AddRevisionStatusToProjectTopMaintenance extends Migration
@@ -22,8 +20,5 @@ class AddRevisionStatusToProjectTopMaintenance extends Migration
      *
      * @return void
      */
-    public function down()
-    {
-        DB::statement("ALTER TABLE project_top_maintenance MODIFY COLUMN status ENUM('planned', 'submitted', 'paid') DEFAULT 'planned'");
-    }
+    public function down() {}
 }
