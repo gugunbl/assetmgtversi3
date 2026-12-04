@@ -8,15 +8,15 @@ class AddUploadedFileToProjectReportsTable extends Migration
 {
     public function up()
     {
-        Schema::table('project_reports', function (Blueprint $table) {
-            $table->string('uploaded_file')->nullable()->after('keterangan');
-        });
+        if (! Schema::hasColumn('project_reports', 'uploaded_file')) {
+            Schema::table('project_reports', function (Blueprint $table) {
+                $table->string('uploaded_file')->nullable()->after('keterangan');
+            });
+        }
     }
 
     public function down()
     {
-        Schema::table('project_reports', function (Blueprint $table) {
-            $table->dropColumn('uploaded_file');
-        });
+        // The column may have existed before this migration was recorded.
     }
 }

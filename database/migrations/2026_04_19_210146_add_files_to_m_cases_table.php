@@ -13,10 +13,20 @@ class AddFilesToMCasesTable extends Migration
      */
     public function up()
     {
-        Schema::table('m_cases', function (Blueprint $table) {
-            $table->string('evidence_photo')->nullable()->after('resolution_detail');
-            $table->string('rca_file')->nullable()->after('evidence_photo');
-        });
+        $addEvidencePhoto = ! Schema::hasColumn('m_cases', 'evidence_photo');
+        $addRcaFile = ! Schema::hasColumn('m_cases', 'rca_file');
+
+        if ($addEvidencePhoto || $addRcaFile) {
+            Schema::table('m_cases', function (Blueprint $table) use ($addEvidencePhoto, $addRcaFile) {
+                if ($addEvidencePhoto) {
+                    $table->string('evidence_photo')->nullable()->after('resolution_detail');
+                }
+
+                if ($addRcaFile) {
+                    $table->string('rca_file')->nullable()->after('evidence_photo');
+                }
+            });
+        }
     }
 
     /**
@@ -26,8 +36,6 @@ class AddFilesToMCasesTable extends Migration
      */
     public function down()
     {
-        Schema::table('m_cases', function (Blueprint $table) {
-            $table->dropColumn(['evidence_photo', 'rca_file']);
-        });
+        // The columns may have existed before this migration was recorded.
     }
 }

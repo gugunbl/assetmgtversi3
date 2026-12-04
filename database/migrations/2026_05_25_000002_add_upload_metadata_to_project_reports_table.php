@@ -8,16 +8,24 @@ class AddUploadMetadataToProjectReportsTable extends Migration
 {
     public function up()
     {
-        Schema::table('project_reports', function (Blueprint $table) {
-            $table->string('uploaded_disk')->nullable()->after('uploaded_file');
-            $table->string('uploaded_original_name')->nullable()->after('uploaded_disk');
-        });
+        $addUploadedDisk = ! Schema::hasColumn('project_reports', 'uploaded_disk');
+        $addUploadedOriginalName = ! Schema::hasColumn('project_reports', 'uploaded_original_name');
+
+        if ($addUploadedDisk || $addUploadedOriginalName) {
+            Schema::table('project_reports', function (Blueprint $table) use ($addUploadedDisk, $addUploadedOriginalName) {
+                if ($addUploadedDisk) {
+                    $table->string('uploaded_disk')->nullable()->after('uploaded_file');
+                }
+
+                if ($addUploadedOriginalName) {
+                    $table->string('uploaded_original_name')->nullable()->after('uploaded_disk');
+                }
+            });
+        }
     }
 
     public function down()
     {
-        Schema::table('project_reports', function (Blueprint $table) {
-            $table->dropColumn(['uploaded_disk', 'uploaded_original_name']);
-        });
+        // The columns may have existed before this migration was recorded.
     }
 }

@@ -13,9 +13,11 @@ class AddTypeToMCasesTable extends Migration
      */
     public function up()
     {
-        Schema::table('m_cases', function (Blueprint $table) {
-            $table->string('type')->nullable()->after('user_id');
-        });
+        if (! Schema::hasColumn('m_cases', 'type')) {
+            Schema::table('m_cases', function (Blueprint $table) {
+                $table->string('type')->nullable()->after('user_id');
+            });
+        }
     }
 
     /**
@@ -25,8 +27,6 @@ class AddTypeToMCasesTable extends Migration
      */
     public function down()
     {
-        Schema::table('m_cases', function (Blueprint $table) {
-            $table->dropColumn('type');
-        });
+        // The column may have existed before this migration was recorded.
     }
 }

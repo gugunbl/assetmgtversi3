@@ -13,9 +13,11 @@ class AddMopFileToMCasesTable extends Migration
      */
     public function up()
     {
-        Schema::table('m_cases', function (Blueprint $table) {
-            $table->string('mop_file')->nullable()->after('rca_file');
-        });
+        if (! Schema::hasColumn('m_cases', 'mop_file')) {
+            Schema::table('m_cases', function (Blueprint $table) {
+                $table->string('mop_file')->nullable()->after('rca_file');
+            });
+        }
     }
 
     /**
@@ -25,8 +27,6 @@ class AddMopFileToMCasesTable extends Migration
      */
     public function down()
     {
-        Schema::table('m_cases', function (Blueprint $table) {
-            $table->dropColumn('mop_file');
-        });
+        // The column may have existed before this migration was recorded.
     }
 }

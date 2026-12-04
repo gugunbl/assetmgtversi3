@@ -13,9 +13,11 @@ class AddClosedDateToMCasesTable extends Migration
      */
     public function up()
     {
-        Schema::table('m_cases', function (Blueprint $table) {
-            $table->dateTime('closed_date')->nullable()->after('open_date');
-        });
+        if (! Schema::hasColumn('m_cases', 'closed_date')) {
+            Schema::table('m_cases', function (Blueprint $table) {
+                $table->dateTime('closed_date')->nullable()->after('open_date');
+            });
+        }
     }
 
     /**
@@ -25,8 +27,6 @@ class AddClosedDateToMCasesTable extends Migration
      */
     public function down()
     {
-        Schema::table('m_cases', function (Blueprint $table) {
-            $table->dropColumn('closed_date');
-        });
+        // The column may have existed before this migration was recorded.
     }
 }
