@@ -37,8 +37,18 @@ class LegacyCaseAndProjectReportUploadMigrationTest extends TestCase
     {
         parent::setUp();
 
-        if (DB::connection()->getDriverName() !== 'sqlite') {
-            throw new LogicException('These migration tests must run against the isolated SQLite test database.');
+        $driver = DB::connection()->getDriverName();
+        $database = DB::connection()->getDatabaseName();
+
+        if (
+            $driver !== 'sqlite'
+            && ! (
+                $driver === 'mysql'
+                && app()->environment('testing')
+                && preg_match('/(^|_)test($|_)/i', $database) === 1
+            )
+        ) {
+            throw new LogicException('These migration tests require SQLite or an isolated MariaDB test database.');
         }
 
         $this->dropTestTables();
@@ -79,6 +89,7 @@ class LegacyCaseAndProjectReportUploadMigrationTest extends TestCase
         $this->createBaseTables();
         Schema::table('m_cases', function (Blueprint $table) {
             $table->dateTime('closed_date')->nullable();
+            $table->string('type')->nullable();
             $table->string('evidence_photo')->nullable();
             $table->string('reporter_name')->nullable();
         });
@@ -228,7 +239,33 @@ class LegacyCaseAndProjectReportUploadMigrationTest extends TestCase
         }
 
         $this->assertSame('text', strtolower(Schema::getColumnType('project_reports', 'uploaded_file', true)));
-        $this->assertSame('varchar(512)', strtolower(Schema::getColumnType('project_reports', 'uploaded_original_name', true)));
+        $originalNameType = strtolower(Schema::getColumnType('project_reports', 'uploaded_original_name', true));
+        $this->assertSame('varchar', preg_replace('/\(\d+\)$/', '', $originalNameType));
+
+        if (DB::connection()->getDriverName() === 'mysql') {
+            $this->assertMariaDbColumnDefinition('uploaded_file', 'text');
+            $this->assertMariaDbColumnDefinition('uploaded_original_name', 'varchar', 512);
+        }
+    }
+
+    private function assertMariaDbColumnDefinition(string $column, string $type, ?int $length = null): void
+    {
+        $definition = DB::selectOne(
+            'SELECT LOWER(DATA_TYPE) AS data_type, LOWER(COLUMN_TYPE) AS column_type, '
+            .'CHARACTER_MAXIMUM_LENGTH AS character_maximum_length, IS_NULLABLE AS is_nullable '
+            .'FROM information_schema.COLUMNS '
+            .'WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?',
+            ['project_reports', $column]
+        );
+
+        $this->assertNotNull($definition, "Missing MariaDB project_reports.{$column} definition.");
+        $this->assertSame($type, $definition->data_type);
+        $this->assertSame($type === 'varchar' ? "varchar({$length})" : $type, $definition->column_type);
+        $this->assertSame('YES', $definition->is_nullable);
+
+        if ($length !== null) {
+            $this->assertSame($length, (int) $definition->character_maximum_length);
+        }
     }
 
     private function dropTestTables(): void

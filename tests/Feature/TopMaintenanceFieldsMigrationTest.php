@@ -57,7 +57,7 @@ class TopMaintenanceFieldsMigrationTest extends TestCase
         $projectSchema = collect(DB::select("PRAGMA table_info('m_project')"))->keyBy('name');
         $maintenanceSchema = collect(DB::select("PRAGMA table_info('project_top_maintenance')"))->keyBy('name');
         $this->assertSame(0, (int) $projectSchema['top_maintenance_signer_total']->notnull);
-        $this->assertSame('0', $projectSchema['top_maintenance_signer_total']->dflt_value);
+        $this->assertSame('0', trim((string) $projectSchema['top_maintenance_signer_total']->dflt_value, "'"));
         $this->assertSame(0, (int) $projectSchema['top_maintenance_notes']->notnull);
         $this->assertNull($projectSchema['top_maintenance_notes']->dflt_value);
         $this->assertSame(0, (int) $maintenanceSchema['signers']->notnull);
@@ -123,8 +123,8 @@ class TopMaintenanceFieldsMigrationTest extends TestCase
         require_once database_path('migrations/'.$file);
 
         $migrationClass = $file === '2026_05_23_130000_add_top_maintenance_signer_fields.php'
-            ? AddTopMaintenanceSignerFields::class
-            : AddTopMaintenanceNotesField::class;
+            ? \AddTopMaintenanceSignerFields::class
+            : \AddTopMaintenanceNotesField::class;
 
         (new $migrationClass)->up();
     }

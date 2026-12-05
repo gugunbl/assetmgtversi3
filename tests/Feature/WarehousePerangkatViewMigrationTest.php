@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use RuntimeException;
 use Tests\TestCase;
@@ -125,7 +126,10 @@ class WarehousePerangkatViewMigrationTest extends TestCase
 
     private function dropWarehouseDependencies(): void
     {
-        Schema::dropViewIfExists('v_warehouse_perangkat');
+        if (Schema::hasView('v_warehouse_perangkat')) {
+            DB::statement('DROP VIEW v_warehouse_perangkat');
+        }
+
         Schema::dropIfExists('t_warehouse_barang');
         Schema::dropIfExists('t_warehouse');
         Schema::dropIfExists('m_lokasi');
