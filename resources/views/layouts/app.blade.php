@@ -7,7 +7,11 @@
     <!-- CSRF Token -->
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
-    <title>{{ config('app.name', 'Laravel') }}</title>
+    @php
+        $appTitle = config('app.name');
+        $appTitle = (!$appTitle || $appTitle === 'Laravel') ? 'PMO Maintenance' : $appTitle;
+    @endphp
+    <title>{{ $appTitle }}</title>
 
     <!-- Bootstrap CSS (WAJIB & HARUS DI HEAD) -->
     <link rel="stylesheet" href="{{ asset('assets/vendor/bootstrap/dist/css/bootstrap.min.css') }}">

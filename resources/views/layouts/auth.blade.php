@@ -5,7 +5,11 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>{{ config('app.name', 'Laravel') }}</title>
+    @php
+        $appTitle = config('app.name');
+        $appTitle = (!$appTitle || $appTitle === 'Laravel') ? 'PMO Maintenance' : $appTitle;
+    @endphp
+    <title>{{ $appTitle }}</title>
     <!-- Fonts -->
     <link rel="stylesheet" href="{{asset('assets/fonts/stylesheet.css')}}">
     <!-- Icons -->

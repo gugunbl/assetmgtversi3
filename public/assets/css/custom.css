@@ -903,11 +903,14 @@ a.app-kpi-card:hover {
     margin: 0 !important;
     padding: 0 !important;
 }
+.app-sidenav .navbar-collapse::before {
+    display: none !important;
+}
 .app-sidenav .navbar-nav {
     width: 100%;
     min-width: 0 !important;
     margin: 0 !important;
-    padding: .25rem 0 1.5rem;
+    padding: .5rem 0 1.25rem !important;
 }
 .app-sidenav .navbar-collapse > * { min-width: 0 !important; }
 
