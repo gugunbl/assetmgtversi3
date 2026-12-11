@@ -196,19 +196,71 @@
             </div>
 
             {{-- Link Dokumen --}}
+            @php
+                $isProjectEdit = isset($project) && $project->exists;
+                $isNextcloudDiskView = $isNextcloudDisk ?? (config('filesystems.project_report_disk') === 'nextcloud');
+                $nextcloudFolderExistsView = $nextcloudFolderExists ?? false;
+                $isNextcloudFolderLockedView = $isNextcloudFolderLocked ?? false;
+                $nextcloudCheckErrorView = $nextcloudCheckError ?? null;
+                $linkDokumenAttributes = [
+                    'class' => 'form-control' . ($errors->has('link_dokumen') ? ' is-invalid' : ''),
+                    'placeholder' => 'Contoh: 2025_VDI_Phase2',
+                ];
+                if ($isNextcloudFolderLockedView) {
+                    $linkDokumenAttributes['disabled'] = 'disabled';
+                }
+            @endphp
             <div class="col-md-6">
                 <div class="form-group">
-                    {{ Form::label('link_dokumen', 'Folder Project di Nextcloud') }}
-                    {{ Form::text('link_dokumen', null, [
-                        'class'=>'form-control'.($errors->has('link_dokumen') ? ' is-invalid' : ''),
-                        'placeholder'=>'Contoh: 2025_VDI_Phase2'
-                    ]) }}
+                    <div class="d-flex align-items-center justify-content-between flex-wrap mb-1">
+                        {{ Form::label('link_dokumen', 'Folder Project di Nextcloud', ['class' => 'mb-0']) }}
+                        @if($isNextcloudDiskView && $isProjectEdit)
+                            @if($nextcloudFolderExistsView)
+                                <span class="badge badge-success">
+                                    <i class="fas fa-check-circle"></i> Folder sudah ada di Nextcloud
+                                </span>
+                            @elseif($nextcloudCheckErrorView)
+                                <span class="badge badge-warning">
+                                    <i class="fas fa-exclamation-triangle"></i> Gagal cek Nextcloud
+                                </span>
+                            @else
+                                <span class="badge badge-secondary">
+                                    <i class="fas fa-folder-open"></i> Folder belum ada di Nextcloud
+                                </span>
+                            @endif
+                        @elseif($isNextcloudDiskView)
+                            <span class="badge badge-info">
+                                <i class="fas fa-folder-plus"></i> Flagging otomatis saat folder berhasil dibuat
+                            </span>
+                        @endif
+                    </div>
+                    {{ Form::text('link_dokumen', null, $linkDokumenAttributes) }}
+                    @if($isNextcloudFolderLockedView)
+                        <input type="hidden" name="link_dokumen" value="{{ $project->link_dokumen }}">
+                    @endif
                     @error('link_dokumen')
-                        <div class="invalid-feedback">{{ $message }}</div>
+                        <div class="invalid-feedback d-block">{{ $message }}</div>
                     @enderror
-                    <small class="form-text text-muted">
-                        Folder project beserta struktur standar <strong>01–13</strong>, <strong>30_Preventive_Maintenance</strong>, dan <strong>31_Document_Maintenance</strong> akan diperiksa dan dilengkapi otomatis. Spasi diperbolehkan; jangan gunakan karakter / atau \\.
-                    </small>
+                    @if($isProjectEdit && $nextcloudFolderExistsView)
+                        <small class="form-text text-success">
+                            <i class="fas fa-lock"></i> Directory ditemukan di Nextcloud. Nama folder dinonaktifkan agar tidak dapat diubah.
+                            @if($project->nextcloud_folder_created_at)
+                                (Dibuat pada {{ $project->nextcloud_folder_created_at->format('d M Y H:i') }})
+                            @endif
+                        </small>
+                    @elseif($isProjectEdit && $nextcloudCheckErrorView)
+                        <small class="form-text text-warning">
+                            Pengecekan folder Nextcloud gagal: {{ $nextcloudCheckErrorView }}
+                        </small>
+                    @elseif($isProjectEdit && $isNextcloudDiskView)
+                        <small class="form-text text-muted">
+                            Directory belum ditemukan di Nextcloud. Anda dapat mengisi atau memperbarui nama folder project; sistem akan memverifikasi nama folder belum dipakai saat klik Update.
+                        </small>
+                    @else
+                        <small class="form-text text-muted">
+                            Folder project beserta struktur standar <strong>01–13</strong>, <strong>30_Preventive_Maintenance</strong>, dan <strong>31_Document_Maintenance</strong> akan diperiksa dan dilengkapi otomatis. Spasi diperbolehkan; jangan gunakan karakter / atau \\.
+                        </small>
+                    @endif
                 </div>
             </div>
 

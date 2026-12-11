@@ -446,6 +446,32 @@ class NextcloudWebDavTest extends TestCase
         ]);
     }
 
+    public function test_project_folder_exists_returns_true_when_directory_exists_and_false_on_404()
+    {
+        $this->configureNextcloud();
+        $history = [];
+        $service = new NextcloudWebDav($this->client([
+            new Response(207),
+            new Response(404),
+        ], $history));
+
+        $project = new Project();
+        $project->link_dokumen = '2026_Project_Cek';
+        $project->nextcloud_root = 'Company A/Projects';
+
+        $this->assertTrue($service->projectFolderExists($project));
+        $this->assertFalse($service->projectFolderExists($project, '2026_Project_Hilang'));
+        $this->assertSame('PROPFIND', $history[0]['request']->getMethod());
+        $this->assertSame(
+            'https://cloud.example/remote.php/dav/files/pmomaintenance/Company%20A/Projects/2026_Project_Cek',
+            (string) $history[0]['request']->getUri()
+        );
+        $this->assertSame(
+            'https://cloud.example/remote.php/dav/files/pmomaintenance/Company%20A/Projects/2026_Project_Hilang',
+            (string) $history[1]['request']->getUri()
+        );
+    }
+
     private function makeReport($folder, $projectName = 'Project Name')
     {
         $project = new Project();

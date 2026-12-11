@@ -58,13 +58,34 @@ class NextcloudWebDav
         return $this->reportPath($teamFile->report, $fileName);
     }
 
+    public function projectFolderPath(Project $project, $projectFolder = null)
+    {
+        $projectFolder = trim((string) ($projectFolder === null ? $project->link_dokumen : $projectFolder));
+
+        if (!Project::isValidNextcloudFolderName($projectFolder)) {
+            throw new NextcloudWebDavException('Nama folder project belum diisi atau mengandung karakter path yang tidak diperbolehkan.');
+        }
+
+        $segments = $this->rootSegments($project->nextcloudRoot());
+        $segments[] = $projectFolder;
+
+        return implode('/', $segments);
+    }
+
+    public function projectFolderExists(Project $project, $projectFolder = null)
+    {
+        $projectPath = $this->projectFolderPath($project, $projectFolder);
+        $metadata = $this->fileMetadata($projectPath, $project);
+
+        return !empty($metadata['exists']);
+    }
+
     /**
      * Ensure the project folder and all configured maintenance subfolders exist.
      * Existing folders are intentionally treated as a successful, idempotent result.
      */
     public function ensureProjectFolders(Project $project, $projectFolder = null)
     {
-        $projectFolder = trim((string) ($projectFolder === null ? $project->link_dokumen : $projectFolder));
         $standardSubdirectories = config('filesystems.project_report_nextcloud_standard_subdirectories', []);
         if (!is_array($standardSubdirectories)) {
             throw new NextcloudWebDavException('Konfigurasi struktur folder standard Nextcloud harus berupa daftar folder.');
@@ -78,20 +99,13 @@ class NextcloudWebDav
             return $directory !== '';
         })));
 
-        if (!Project::isValidNextcloudFolderName($projectFolder)) {
-            throw new NextcloudWebDavException('Nama folder project belum diisi atau mengandung karakter path yang tidak diperbolehkan.');
-        }
-
         foreach ($subdirectories as $subdirectory) {
             if (!Project::isValidNextcloudFolderName($subdirectory)) {
                 throw new NextcloudWebDavException('Subfolder Nextcloud belum dikonfigurasi atau mengandung karakter path yang tidak diperbolehkan.');
             }
         }
 
-        $segments = $this->rootSegments($project->nextcloudRoot());
-
-        $segments[] = $projectFolder;
-        $projectPath = implode('/', $segments);
+        $projectPath = $this->projectFolderPath($project, $projectFolder);
         $this->ensureDirectory($projectPath, $project);
 
         foreach ($subdirectories as $subdirectory) {

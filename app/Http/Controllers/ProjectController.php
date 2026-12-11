@@ -350,6 +350,10 @@ public function store(Request $request)
         // this database transaction.
         if (config('filesystems.project_report_disk') === 'nextcloud') {
             app(NextcloudWebDav::class)->ensureProjectFolders($project);
+            $project->forceFill([
+                'nextcloud_folder_created' => true,
+                'nextcloud_folder_created_at' => now(),
+            ])->save();
         }
         });
     } catch (NextcloudWebDavException $e) {
@@ -460,6 +464,14 @@ public function edit(Project $project)
         abort(403, 'Akses ditolak: Anda bukan PM Implementasi atau PM Maintenance untuk project ini. Hanya Admin, PM Implementasi, atau PM Maintenance yang dapat mengedit project ini.');
     }
 
+    if (
+        config('filesystems.project_report_disk') === 'nextcloud'
+        && !$request->has('link_dokumen')
+        && Project::isValidNextcloudFolderName($project->link_dokumen)
+    ) {
+        $request->merge(['link_dokumen' => $project->link_dokumen]);
+    }
+
     $title = 'Edit Project';
 
     $project->load([
@@ -478,6 +490,27 @@ public function edit(Project $project)
     $teamSupports = TeamSupport::where('status', 1)->pluck('name', 'id');
     $selectedTeamSupports = $project->teamSupports->pluck('id')->toArray();
 
+    $isNextcloudDisk = config('filesystems.project_report_disk') === 'nextcloud';
+    $nextcloudFolderExists = false;
+    $nextcloudCheckError = null;
+    $isNextcloudFolderLocked = false;
+
+    if ($isNextcloudDisk && Project::isValidNextcloudFolderName($project->link_dokumen)) {
+        try {
+            $nextcloudFolderExists = app(NextcloudWebDav::class)->projectFolderExists($project);
+            $isNextcloudFolderLocked = $nextcloudFolderExists;
+        } catch (NextcloudWebDavException $e) {
+            Log::warning('Pengecekan folder project di Nextcloud saat membuka halaman edit gagal.', [
+                'project_id' => $project->id_project,
+                'folder' => $project->link_dokumen,
+                'user_id' => Auth::id(),
+                'message' => $e->getMessage(),
+            ]);
+            $nextcloudCheckError = $e->getMessage();
+            $isNextcloudFolderLocked = (bool) $project->nextcloud_folder_created;
+        }
+    }
+
     return view('project.edit', compact(
         'project',
         'title',
@@ -488,7 +521,11 @@ public function edit(Project $project)
         'saless',
         'mprojectmanager',
         'teamSupports',
-        'selectedTeamSupports'
+        'selectedTeamSupports',
+        'isNextcloudDisk',
+        'nextcloudFolderExists',
+        'nextcloudCheckError',
+        'isNextcloudFolderLocked'
     ));
 }
 
@@ -497,6 +534,14 @@ public function update(Request $request, Project $project)
 {
     if (!Auth::user()->canEditProject($project)) {
         abort(403, 'Akses ditolak: Anda bukan PM Implementasi atau PM Maintenance untuk project ini. Hanya Admin, PM Implementasi, atau PM Maintenance yang dapat mengedit project ini.');
+    }
+
+    if (
+        config('filesystems.project_report_disk') === 'nextcloud'
+        && !$request->has('link_dokumen')
+        && Project::isValidNextcloudFolderName($project->link_dokumen)
+    ) {
+        $request->merge(['link_dokumen' => $project->link_dokumen]);
     }
 
     $request->validate([
@@ -546,13 +591,39 @@ public function update(Request $request, Project $project)
         )
         : [];
 
-    // Synchronize the external folder tree before changing project data. The
-    // operation is idempotent: existing directories are kept and only missing
-    // directories are created. If the folder name changes, the old tree is
-    // intentionally left untouched to avoid accidental document loss.
+    // Synchronize the external folder tree before changing project data. When the
+    // existing project folder still exists in Nextcloud, its name is locked and
+    // only missing standard subdirectories are ensured. When it does not exist
+    // yet, verify that the newly inputted folder name is not already taken.
+    $nextcloudFolderUpdatedAt = $project->nextcloud_folder_created_at;
+    $targetFolder = trim((string) $request->link_dokumen);
     if (config('filesystems.project_report_disk') === 'nextcloud') {
         try {
-            app(NextcloudWebDav::class)->ensureProjectFolders($project, $request->link_dokumen);
+            $nextcloud = app(NextcloudWebDav::class);
+            $currentFolder = trim((string) $project->link_dokumen);
+            $currentFolderExists = Project::isValidNextcloudFolderName($currentFolder)
+                ? $nextcloud->projectFolderExists($project, $currentFolder)
+                : false;
+
+            if ($currentFolderExists) {
+                if ($targetFolder !== $currentFolder) {
+                    return back()
+                        ->withInput()
+                        ->withErrors(['link_dokumen' => 'Folder Project di Nextcloud sudah ada dan tidak dapat diubah.']);
+                }
+
+                $nextcloud->ensureProjectFolders($project, $currentFolder);
+                $nextcloudFolderUpdatedAt = $nextcloudFolderUpdatedAt ?: now();
+            } else {
+                if ($nextcloud->projectFolderExists($project, $targetFolder)) {
+                    return back()
+                        ->withInput()
+                        ->withErrors(['link_dokumen' => 'Folder Project "' . $targetFolder . '" sudah ada di Nextcloud. Silakan gunakan nama folder lain.']);
+                }
+
+                $nextcloud->ensureProjectFolders($project, $targetFolder);
+                $nextcloudFolderUpdatedAt = now();
+            }
         } catch (NextcloudWebDavException $e) {
             Log::warning('Sinkronisasi folder project di Nextcloud saat edit gagal.', [
                 'project_id' => $project->id_project,
@@ -567,7 +638,7 @@ public function update(Request $request, Project $project)
         }
     }
 
-    DB::transaction(function () use ($request, $project, $reportPeriodType, $generatedReportPeriods) {
+    DB::transaction(function () use ($request, $project, $reportPeriodType, $generatedReportPeriods, $targetFolder, $nextcloudFolderUpdatedAt) {
 
         /* ===============================
          * 1️⃣ UPDATE PROJECT INFO
@@ -583,7 +654,9 @@ public function update(Request $request, Project $project)
             'pm_implementasi'               => $request->pm_implementasi,
             'pm_maintenance'                => $request->pm_maintenance,
             'sales'                         => $request->sales,
-            'link_dokumen'                  => $request->link_dokumen,
+            'link_dokumen'                  => config('filesystems.project_report_disk') === 'nextcloud' ? $targetFolder : $request->link_dokumen,
+            'nextcloud_folder_created'      => config('filesystems.project_report_disk') === 'nextcloud' ? true : (bool) $project->nextcloud_folder_created,
+            'nextcloud_folder_created_at'   => config('filesystems.project_report_disk') === 'nextcloud' ? $nextcloudFolderUpdatedAt : $project->nextcloud_folder_created_at,
             'keterangan'                    => $request->keterangan,
             'tanggal_kom'                   => $request->tanggal_kom,
             'tanggal_akhir_implementasi'    => $request->tanggal_akhir_implementasi,

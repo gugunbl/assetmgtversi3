@@ -44,6 +44,13 @@ class Project extends Model
         'tipe_maintenance',
         'nextcloud_root',
         'nextcloud_integration_id',
+        'nextcloud_folder_created',
+        'nextcloud_folder_created_at',
+    ];
+
+    protected $casts = [
+        'nextcloud_folder_created' => 'boolean',
+        'nextcloud_folder_created_at' => 'datetime',
     ];
 
     protected static function booted()
