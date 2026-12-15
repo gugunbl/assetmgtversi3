@@ -30,6 +30,7 @@ use Maatwebsite\Excel\Facades\Excel;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 use App\Services\CompanyContext;
 use App\Services\NextcloudWebDav;
 use App\Services\NextcloudWebDavException;
@@ -347,9 +348,18 @@ public function store(Request $request)
 
         // Provision the external folder last so any database failure above
         // happens before Nextcloud is changed. A WebDAV failure rolls back
-        // this database transaction.
+        // this database transaction. Refuse to reuse an existing directory:
+        // the folder must belong to this new project only.
         if (config('filesystems.project_report_disk') === 'nextcloud') {
-            app(NextcloudWebDav::class)->ensureProjectFolders($project);
+            $nextcloud = app(NextcloudWebDav::class);
+
+            if ($nextcloud->projectFolderExists($project)) {
+                throw ValidationException::withMessages([
+                    'link_dokumen' => 'Folder Project "' . trim((string) $project->link_dokumen) . '" sudah ada di Nextcloud. Silakan gunakan nama folder lain.',
+                ]);
+            }
+
+            $nextcloud->ensureProjectFolders($project);
             $project->forceFill([
                 'nextcloud_folder_created' => true,
                 'nextcloud_folder_created_at' => now(),
@@ -462,14 +472,6 @@ public function edit(Project $project)
 {
     if (!Auth::user()->canEditProject($project)) {
         abort(403, 'Akses ditolak: Anda bukan PM Implementasi atau PM Maintenance untuk project ini. Hanya Admin, PM Implementasi, atau PM Maintenance yang dapat mengedit project ini.');
-    }
-
-    if (
-        config('filesystems.project_report_disk') === 'nextcloud'
-        && !$request->has('link_dokumen')
-        && Project::isValidNextcloudFolderName($project->link_dokumen)
-    ) {
-        $request->merge(['link_dokumen' => $project->link_dokumen]);
     }
 
     $title = 'Edit Project';

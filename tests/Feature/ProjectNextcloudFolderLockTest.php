@@ -86,7 +86,7 @@ class ProjectNextcloudFolderLockTest extends TestCase
             $table->tinyInteger('status')->default(1);
         });
 
-        Schema::create('m_customer', function (Blueprint $table) {
+        Schema::create('m_customers', function (Blueprint $table) {
             $table->id();
             $table->string('name');
             $table->tinyInteger('status')->default(1);
@@ -159,6 +159,10 @@ class ProjectNextcloudFolderLockTest extends TestCase
     public function test_store_sets_nextcloud_folder_created_flag_when_folder_creation_succeeds(): void
     {
         $nextcloud = Mockery::mock(NextcloudWebDav::class);
+        $nextcloud->shouldReceive('projectFolderExists')
+            ->once()
+            ->with(Mockery::type(Project::class))
+            ->andReturn(false);
         $nextcloud->shouldReceive('ensureProjectFolders')->once()->with(Mockery::type(Project::class));
         $this->app->instance(NextcloudWebDav::class, $nextcloud);
 
@@ -179,6 +183,38 @@ class ProjectNextcloudFolderLockTest extends TestCase
         $project = Project::where('link_dokumen', '2026_Flag_Test')->firstOrFail();
         $this->assertTrue((bool) $project->nextcloud_folder_created);
         $this->assertNotNull($project->nextcloud_folder_created_at);
+    }
+
+    public function test_store_rejects_folder_name_when_directory_already_exists_in_nextcloud(): void
+    {
+        $nextcloud = Mockery::mock(NextcloudWebDav::class);
+        $nextcloud->shouldReceive('projectFolderExists')
+            ->once()
+            ->with(Mockery::type(Project::class))
+            ->andReturn(true);
+        $nextcloud->shouldNotReceive('ensureProjectFolders');
+        $this->app->instance(NextcloudWebDav::class, $nextcloud);
+
+        $request = Request::create('/project', 'POST', [
+            'tanggal_spk' => '2026-12-01',
+            'nama_project' => 'Project Duplicate Folder',
+            'nomor_spk' => 'SPK-006',
+            'link_dokumen' => '2026_Already_Exists',
+            'category' => 1,
+            'status_implementation' => 1,
+            'status_maintenance' => 1,
+            'pm_implementasi' => 1,
+            'pm_maintenance' => 1,
+        ]);
+
+        try {
+            app(ProjectController::class)->store($request);
+            $this->fail('Expected a validation error for an already existing Nextcloud folder.');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('link_dokumen', $e->errors());
+        }
+
+        $this->assertSame(0, Project::where('link_dokumen', '2026_Already_Exists')->count());
     }
 
     public function test_edit_disables_folder_input_when_directory_exists_in_nextcloud(): void
@@ -275,6 +311,46 @@ class ProjectNextcloudFolderLockTest extends TestCase
 
         $this->assertTrue($response->getSession()->has('errors'));
         $this->assertNull($project->fresh()->link_dokumen);
+    }
+
+    public function test_update_rejects_folder_change_when_current_folder_still_exists(): void
+    {
+        $project = Project::create([
+            'nama_project' => 'Project Locked Dir',
+            'nomor_spk' => 'SPK-007',
+            'tanggal_spk' => '2026-12-01',
+            'category' => 1,
+            'status_implementation' => 1,
+            'pm_implementasi' => 1,
+            'pm_maintenance' => 1,
+            'link_dokumen' => '2026_Current_Dir',
+            'nextcloud_folder_created' => true,
+        ]);
+
+        $nextcloud = Mockery::mock(NextcloudWebDav::class);
+        $nextcloud->shouldReceive('projectFolderExists')
+            ->once()
+            ->with(Mockery::type(Project::class), '2026_Current_Dir')
+            ->andReturn(true);
+        $nextcloud->shouldNotReceive('ensureProjectFolders');
+        $this->app->instance(NextcloudWebDav::class, $nextcloud);
+
+        $request = Request::create('/project/' . $project->id_project, 'PUT', [
+            'pm_implementasi' => 1,
+            'pm_maintenance' => 1,
+            'nama_project' => 'Project Locked Dir',
+            'nomor_spk' => 'SPK-007',
+            'tanggal_spk' => '2026-12-01',
+            'tanggal_mulai_maintenance' => '2026-12-01',
+            'tanggal_akhir_maintenance' => '2027-12-01',
+            'link_dokumen' => '2026_Other_Dir',
+            'top_maintenance_total' => 1,
+        ]);
+
+        $response = app(ProjectController::class)->update($request, $project);
+
+        $this->assertTrue($response->getSession()->has('errors'));
+        $this->assertSame('2026_Current_Dir', $project->fresh()->link_dokumen);
     }
 
     public function test_update_creates_new_folder_and_sets_flag_when_available_in_nextcloud(): void
