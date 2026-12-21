@@ -38,7 +38,7 @@
                 @if($ba->uploaded_file)
                     <div class="alert alert-light border d-flex justify-content-between align-items-center flex-wrap">
                         <div><strong>Dokumen BA sudah tersedia</strong><div class="text-muted small mt-1">{{ $ba->uploaded_original_name ?: basename($ba->uploaded_file) }}</div></div>
-                        <a href="{{ route('project.ba.download', $ba->id) }}" class="btn btn-sm btn-outline-primary mt-2 mt-sm-0"><i class="fas fa-eye mr-1"></i> Lihat File</a>
+                        <a href="{{ route('project.ba.download', $ba->id) }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary mt-2 mt-sm-0" data-loading-ignore><i class="fas fa-eye mr-1"></i> Lihat File</a>
                     </div>
                 @endif
 

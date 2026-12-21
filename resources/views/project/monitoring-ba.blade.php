@@ -139,7 +139,7 @@
                                 @can('monitoring-laporan-upload-laporan')
                                     @if($ba->status === 'paid')
                                         @if($ba->uploaded_file)
-                                            <a href="{{ route('project.ba.download', $ba->id) }}" class="btn btn-sm btn-outline-primary" data-loading-ignore><i class="fas fa-eye"></i><span>Lihat file</span></a>
+                                            <a href="{{ route('project.ba.download', $ba->id) }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary" data-loading-ignore><i class="fas fa-eye"></i><span>Lihat file</span></a>
                                             <a href="{{ route('project.ba.upload.form', $ba->id) }}" class="btn btn-sm btn-success"><i class="fas fa-sync-alt"></i><span>Ganti</span></a>
                                         @else
                                             <a href="{{ route('project.ba.upload.form', $ba->id) }}" class="btn btn-sm btn-primary"><i class="fas fa-cloud-upload-alt"></i><span>Upload BA</span></a>

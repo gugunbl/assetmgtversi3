@@ -47,7 +47,7 @@
                     <div class="form-group">
                         <label>File yang sudah diupload</label>
                         <div>
-                            <a href="{{ route('project.report.download', $report->id) }}" class="btn btn-sm btn-outline-primary" data-loading-ignore>
+                            <a href="{{ route('project.report.download', $report->id) }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary" data-loading-ignore>
                                 <i class="fas fa-file-upload mr-1"></i> Lihat File
                             </a>
                             <div class="text-muted small mt-2">

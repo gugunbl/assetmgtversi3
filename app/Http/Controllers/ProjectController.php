@@ -1440,25 +1440,12 @@ public function update(Request $request, Project $project)
         abort_unless($teamFile->uploaded_file, 404);
         $teamFile->loadMissing('report.project');
 
-        $disk = $teamFile->uploaded_disk ?: 'public';
-        $downloadName = $teamFile->uploaded_original_name ?: basename($teamFile->uploaded_file);
-        if ($disk === 'nextcloud') {
-            try {
-                $response = app(NextcloudWebDav::class)->download($teamFile->uploaded_file, $teamFile->report->project);
-            } catch (NextcloudWebDavException $e) {
-                abort($e->getStatusCode() === 404 ? 404 : 502, $e->getMessage());
-            }
-
-            $stream = $response->getBody();
-            return response()->streamDownload(function () use ($stream) {
-                while (!$stream->eof()) {
-                    echo $stream->read(8192);
-                }
-            }, $downloadName, ['Content-Type' => 'application/pdf']);
-        }
-
-        abort_unless(Storage::disk($disk)->exists($teamFile->uploaded_file), 404);
-        return Storage::disk($disk)->download($teamFile->uploaded_file, $downloadName);
+        return $this->streamInlinePdf(
+            $teamFile->uploaded_disk ?: 'public',
+            $teamFile->uploaded_file,
+            $teamFile->uploaded_original_name ?: basename($teamFile->uploaded_file),
+            $teamFile->report->project
+        );
     }
 
     public function reportTeamFileAssignLegacy(ProjectReport $report, ProjectReportTeamFile $teamFile)
@@ -1544,29 +1531,11 @@ public function update(Request $request, Project $project)
         abort_unless($report->uploaded_file, 404);
         $report->loadMissing('project');
 
-        $disk = $report->uploaded_disk ?: 'public';
-        if ($disk === 'nextcloud') {
-            try {
-                $response = app(\App\Services\NextcloudWebDav::class)->download($report->uploaded_file, $report->project);
-            } catch (\App\Services\NextcloudWebDavException $e) {
-                abort($e->getStatusCode() === 404 ? 404 : 502, $e->getMessage());
-            }
-
-            $stream = $response->getBody();
-            return response()->streamDownload(function () use ($stream) {
-                while (!$stream->eof()) {
-                    echo $stream->read(8192);
-                }
-            }, $report->uploaded_original_name ?: basename($report->uploaded_file), [
-                'Content-Type' => 'application/pdf',
-            ]);
-        }
-
-        abort_unless(Storage::disk($disk)->exists($report->uploaded_file), 404);
-
-        return Storage::disk($disk)->download(
+        return $this->streamInlinePdf(
+            $report->uploaded_disk ?: 'public',
             $report->uploaded_file,
-            $report->uploaded_original_name ?: basename($report->uploaded_file)
+            $report->uploaded_original_name ?: basename($report->uploaded_file),
+            $report->project
         );
     }
 
@@ -1890,26 +1859,49 @@ public function update(Request $request, Project $project)
         abort_unless($ba->uploaded_file, 404);
         $ba->loadMissing('project');
 
-        $disk = $ba->uploaded_disk ?: 'nextcloud';
-        $downloadName = $ba->uploaded_original_name ?: basename($ba->uploaded_file);
+        return $this->streamInlinePdf(
+            $ba->uploaded_disk ?: 'nextcloud',
+            $ba->uploaded_file,
+            $ba->uploaded_original_name ?: basename($ba->uploaded_file),
+            $ba->project
+        );
+    }
+
+    /**
+     * Stream a stored PDF file inline so the browser displays it in a new tab.
+     */
+    private function streamInlinePdf($disk, $path, $fileName, ?Project $project = null)
+    {
+        $safeFileName = str_replace(['"', "\r", "\n"], '', $fileName);
+        $headers = [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="' . $safeFileName . '"',
+            'X-Content-Type-Options' => 'nosniff',
+        ];
 
         if ($disk === 'nextcloud') {
             try {
-                $response = app(NextcloudWebDav::class)->download($ba->uploaded_file, $ba->project);
+                $response = app(NextcloudWebDav::class)->download($path, $project);
             } catch (NextcloudWebDavException $e) {
                 abort($e->getStatusCode() === 404 ? 404 : 502, $e->getMessage());
             }
 
             $stream = $response->getBody();
-            return response()->streamDownload(function () use ($stream) {
+            return response()->stream(function () use ($stream) {
                 while (!$stream->eof()) {
                     echo $stream->read(8192);
                 }
-            }, $downloadName, ['Content-Type' => 'application/pdf']);
+            }, 200, $headers);
         }
 
-        abort_unless(Storage::disk($disk)->exists($ba->uploaded_file), 404);
-        return Storage::disk($disk)->download($ba->uploaded_file, $downloadName);
+        abort_unless(Storage::disk($disk)->exists($path), 404);
+        $stream = Storage::disk($disk)->readStream($path);
+        abort_unless(is_resource($stream), 404);
+
+        return response()->stream(function () use ($stream) {
+            fpassthru($stream);
+            fclose($stream);
+        }, 200, $headers);
     }
 
     private function deleteProjectBAFile($disk, $path, $baId, $reason, Project $project)
