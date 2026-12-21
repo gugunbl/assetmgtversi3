@@ -21,6 +21,9 @@
                     <th>Tanggal TOP</th>
                     <th>Status</th>
                     <th>Berita Acara</th>
+                    @if(isset($project))
+                        <th>Dokumen</th>
+                    @endif
                 </tr>
             </thead>
             <tbody>
@@ -34,6 +37,9 @@
                     $row = isset($project)
                         ? $project->topImplementasi->firstWhere('top_ke', $i)
                         : null;
+                    $tanggalTop = (!empty($row) && !empty($row->tanggal_top))
+                        ? \Carbon\Carbon::parse($row->tanggal_top)->format('Y-m-d')
+                        : '';
                 @endphp
 
                 <tr>
@@ -42,7 +48,7 @@
                     <td>
                         <input type="date"
                                name="top_impl[{{ $i }}][tanggal]"
-                               value="{{ old("top_impl.$i.tanggal", $row->tanggal_top ?? '') }}"
+                               value="{{ old("top_impl.$i.tanggal", $tanggalTop) }}"
                                class="form-control">
                     </td>
 
@@ -60,6 +66,16 @@
                                value="{{ old("top_impl.$i.berita_acara", $row->berita_acara ?? '') }}"
                                class="form-control">
                     </td>
+
+                    @if(isset($project))
+                        <td class="text-nowrap align-middle">
+                            <a href="{{ route('project.ba.monitoring', ['search' => $project->nama_project]) }}"
+                               class="btn btn-sm btn-outline-secondary"
+                               data-loading-ignore>
+                                <i class="fas fa-folder-open"></i> Kelola Document
+                            </a>
+                        </td>
+                    @endif
                 </tr>
             @endfor
 

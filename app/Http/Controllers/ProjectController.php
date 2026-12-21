@@ -478,8 +478,12 @@ public function edit(Project $project)
 
     $project->load([
         'topImplementasi',
-        'topMaintenance',
-        'reports',
+        'topMaintenance' => function ($query) {
+            $query->withoutGlobalScope(\App\Scopes\CompanyScope::class);
+        },
+        'reports' => function ($query) {
+            $query->withoutGlobalScope(\App\Scopes\CompanyScope::class);
+        },
         'teamSupports'
     ]);
     $clients = MCustomer::where('status', 1)->pluck('name', 'name');

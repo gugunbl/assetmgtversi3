@@ -1,5 +1,6 @@
 @php
-    $totalReports = (int) old('project_report_total', $project->project_report_total ?? 0);
+    $maxReportKe = (int) ($project->reports->max('report_ke') ?? 0);
+    $totalReports = (int) old('project_report_total', max((int) ($project->project_report_total ?? 0), $maxReportKe));
     $selectedPeriodType = old(
         'project_report_period_type',
         $project->project_report_period_type ?: \App\Services\ProjectReportPeriodGenerator::MANUAL
@@ -12,6 +13,12 @@
         'maintenance_4_months' => 'Setiap 4 bulan',
         'maintenance_6_months' => 'Setiap 6 bulan',
     ];
+    $kelolaLaporanUrl = route('project.report.monitoring', array_filter([
+        'customer' => $project->customer,
+        'project' => $project->id_project,
+    ], function ($value) {
+        return $value !== null && $value !== '';
+    }));
 @endphp
 
 <div class="card border-0 report-period-card">
@@ -57,7 +64,7 @@
         <div class="table-responsive report-period-table-wrap">
             <table class="table table-sm table-bordered mt-3 report-period-table">
                 <thead class="thead-light">
-                    <tr><th>Laporan Ke</th><th>Periode Start</th><th>Periode End</th><th>Tanggal Submit</th><th>Status</th><th>Keterangan</th></tr>
+                    <tr><th>Laporan Ke</th><th>Periode Start</th><th>Periode End</th><th>Tanggal Submit</th><th>Status</th><th>Keterangan</th><th>Dokumen</th></tr>
                 </thead>
                 <tbody id="project-report-rows">
                 @for($i = 1; $i <= $totalReports; $i++)
@@ -79,6 +86,23 @@
                             @endforeach
                         </select></td>
                         <td><textarea name="project_reports[{{ $i }}][keterangan]" class="form-control" rows="1">{{ old("project_reports.$i.keterangan", optional($report)->keterangan) }}</textarea></td>
+                        <td class="text-nowrap align-middle report-document-cell">
+                            @if($report && $report->uploaded_file)
+                                <a href="{{ route('project.report.download', $report->id) }}"
+                                   target="_blank"
+                                   rel="noopener noreferrer"
+                                   class="btn btn-sm btn-outline-primary"
+                                   data-loading-ignore>
+                                    <i class="fas fa-eye"></i> Lihat File
+                                </a>
+                            @else
+                                <a href="{{ $kelolaLaporanUrl }}"
+                                   class="btn btn-sm btn-outline-secondary"
+                                   data-loading-ignore>
+                                    <i class="fas fa-folder-open"></i> Kelola Document
+                                </a>
+                            @endif
+                        </td>
                     </tr>
                 @endfor
                 </tbody>
@@ -95,6 +119,7 @@ $(document).ready(function() {
     var $rows = $('#project-report-rows');
     var $feedback = $('#report-period-feedback');
     var rowCache = {};
+    var defaultDocumentHtml = '<a href="' + @json($kelolaLaporanUrl) + '" class="btn btn-sm btn-outline-secondary" data-loading-ignore><i class="fas fa-folder-open"></i> Kelola Document</a>';
 
     function escapeHtml(value) { return $('<div>').text(value == null ? '' : value).html(); }
     function collectRows() {
@@ -106,7 +131,8 @@ $(document).ready(function() {
                 end: $(this).find('[name$="[end]"]').val() || '',
                 submission_date: $(this).find('[name$="[submission_date]"]').val() || '',
                 status: $(this).find('[name$="[status]"]').val() || 'open',
-                keterangan: $(this).find('[name$="[keterangan]"]').val() || ''
+                keterangan: $(this).find('[name$="[keterangan]"]').val() || '',
+                documentHtml: $(this).find('.report-document-cell').html() || defaultDocumentHtml
             };
         });
         return values;
@@ -125,7 +151,8 @@ $(document).ready(function() {
             '<td><input type="date" name="project_reports[' + index + '][end]" value="' + escapeHtml(data.end || '') + '" class="form-control report-period-date"></td>' +
             '<td><input type="date" name="project_reports[' + index + '][submission_date]" value="' + escapeHtml(data.submission_date || '') + '" class="form-control"></td>' +
             '<td><select name="project_reports[' + index + '][status]" class="form-control">' + statusOptions(data.status || 'open') + '</select></td>' +
-            '<td><textarea name="project_reports[' + index + '][keterangan]" class="form-control" rows="1">' + escapeHtml(data.keterangan || '') + '</textarea></td></tr>';
+            '<td><textarea name="project_reports[' + index + '][keterangan]" class="form-control" rows="1">' + escapeHtml(data.keterangan || '') + '</textarea></td>' +
+            '<td class="text-nowrap align-middle report-document-cell">' + (data.documentHtml || defaultDocumentHtml) + '</td></tr>';
     }
     function renderRows() {
         rowCache = $.extend({}, rowCache, collectRows());

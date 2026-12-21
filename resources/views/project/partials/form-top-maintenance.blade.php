@@ -57,6 +57,7 @@
                     <th>Periode End</th>
                     <th>Status</th>
                     <th>Checklist Tanda Tangan</th>
+                    <th>Dokumen</th>
                 </tr>
             </thead>
             <tbody>
@@ -66,6 +67,15 @@
                     $row = $project->topMaintenance->firstWhere('top_ke', $i);
                     $currentStatus = old("top_maintenance.$i.status", $row->status ?? 'planned');
                     $isPaid = ($currentStatus === 'paid');
+                    $periodeStart = optional(optional($row)->periode_start)->format('Y-m-d') ?? '';
+                    $periodeEnd = optional(optional($row)->periode_end)->format('Y-m-d') ?? '';
+                    $baTab = $isPaid
+                        ? 'paid'
+                        : (($row && $row->periode_end && \Carbon\Carbon::parse($row->periode_end)->gt(\Carbon\Carbon::today())) ? 'open' : 'progress');
+                    $kelolaBaUrl = route('project.ba.monitoring', [
+                        'search' => $project->nama_project,
+                        'tab' => $baTab,
+                    ]);
                 @endphp
 
                 <tr class="top-maintenance-row {{ $isPaid ? 'table-success' : '' }}" data-row="{{ $i }}">
@@ -74,22 +84,22 @@
                     <td>
                         <input type="date"
                                name="top_maintenance[{{ $i }}][start]"
-                               value="{{ old("top_maintenance.$i.start", $row->periode_start ?? '') }}"
+                               value="{{ old("top_maintenance.$i.start", $periodeStart) }}"
                                class="form-control"
                                {{ $isPaid ? 'disabled' : '' }}>
                         @if($isPaid)
-                            <input type="hidden" name="top_maintenance[{{ $i }}][start]" value="{{ $row->periode_start ?? '' }}">
+                            <input type="hidden" name="top_maintenance[{{ $i }}][start]" value="{{ $periodeStart }}">
                         @endif
                     </td>
 
                     <td>
                         <input type="date"
                                name="top_maintenance[{{ $i }}][end]"
-                               value="{{ old("top_maintenance.$i.end", $row->periode_end ?? '') }}"
+                               value="{{ old("top_maintenance.$i.end", $periodeEnd) }}"
                                class="form-control"
                                {{ $isPaid ? 'disabled' : '' }}>
                         @if($isPaid)
-                            <input type="hidden" name="top_maintenance[{{ $i }}][end]" value="{{ $row->periode_end ?? '' }}">
+                            <input type="hidden" name="top_maintenance[{{ $i }}][end]" value="{{ $periodeEnd }}">
                         @endif
                     </td>
 
@@ -113,6 +123,24 @@
                         <div class="signer-checkboxes" 
                              id="top-maintenance-signers-{{ $i }}"
                              style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px;"></div>
+                    </td>
+
+                    <td class="text-nowrap align-middle">
+                        @if($row && $row->uploaded_file)
+                            <a href="{{ route('project.ba.download', $row->id) }}"
+                               target="_blank"
+                               rel="noopener noreferrer"
+                               class="btn btn-sm btn-outline-primary"
+                               data-loading-ignore>
+                                <i class="fas fa-eye"></i> Lihat File
+                            </a>
+                        @else
+                            <a href="{{ $kelolaBaUrl }}"
+                               class="btn btn-sm btn-outline-secondary"
+                               data-loading-ignore>
+                                <i class="fas fa-folder-open"></i> Kelola Document
+                            </a>
+                        @endif
                     </td>
                 </tr>
             @endfor
