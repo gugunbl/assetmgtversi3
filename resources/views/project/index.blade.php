@@ -95,10 +95,10 @@
                         </td>
                         <td data-label="Aksi" class="text-center app-actions-cell">
                             <div class="app-action-group">
-                                @can('view-project')
+                                @canany(['view-project', 'edit-project'])
                                     <a class="btn btn-outline-primary" title="Lihat detail" href="{{ route('project.show', $project->id_project) }}"><i class="fas fa-eye"></i></a>
-                                @endcan
-                                @if(Auth::check() && Auth::user()->canEditProject($project))
+                                @endcanany
+                                @if(Auth::check() && Auth::user()->can('edit-project') && Auth::user()->canEditProject($project))
                                     <a class="btn btn-outline-info" title="Edit project" href="{{ route('project.edit', $project->id_project) }}"><i class="fas fa-edit"></i></a>
                                 @endif
                             </div>

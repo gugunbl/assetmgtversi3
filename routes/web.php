@@ -89,9 +89,11 @@ Route::group(['middleware' => ['auth', 'verified', 'company.context']], function
     | Master Data
     */
     Route::get('/project/maintenance', 'ProjectController@maintenance')
+        ->middleware('permission:maintenance-project|edit-maintenance-project')
         ->name('project.maintenance');
 
     Route::get('/project/maintenance/{project}/edit', 'ProjectController@edit')
+        ->middleware('permission:edit-maintenance-project')
         ->name('project.maintenance.edit');
 
     Route::get('/project/maintenance/preview-reminder', 'ProjectController@previewMaintenanceReminder')
@@ -101,37 +103,58 @@ Route::group(['middleware' => ['auth', 'verified', 'company.context']], function
         ->name('project.maintenance.send-reminder');
 
     Route::get('/project/report-monitoring', 'ProjectController@reportMonitoring')
+        ->middleware('permission:view-monitoring-laporan|edit-monitoring-laporan')
         ->name('project.report.monitoring');
 
     Route::post('/project/report-monitoring/update', 'ProjectController@reportMonitoringUpdate')
+        ->middleware('permission:edit-monitoring-laporan')
         ->name('project.report.monitoring.update');
 
     Route::post('/project/report-monitoring/{report}/comments', 'ProjectController@reportCommentStore')
+        ->middleware('permission:view-monitoring-laporan|edit-monitoring-laporan')
         ->name('project.report.comments.store');
 
     Route::get('/project/report-monitoring/{report}/upload', 'ProjectController@reportUploadForm')
-        ->middleware('permission:monitoring-laporan-upload-laporan')
+        ->middleware([
+            'permission:edit-monitoring-laporan',
+            'permission:monitoring-laporan-upload-laporan',
+        ])
         ->name('project.report.upload.form');
 
     Route::post('/project/report-monitoring/{report}/upload', 'ProjectController@reportUpload')
-        ->middleware('permission:monitoring-laporan-upload-laporan')
+        ->middleware([
+            'permission:edit-monitoring-laporan',
+            'permission:monitoring-laporan-upload-laporan',
+        ])
         ->name('project.report.upload');
 
     Route::post('/project/report-monitoring/{report}/register-nextcloud', 'ProjectController@reportRegisterNextcloud')
-        ->middleware('permission:monitoring-laporan-upload-laporan')
+        ->middleware([
+            'permission:edit-monitoring-laporan',
+            'permission:monitoring-laporan-upload-laporan',
+        ])
         ->name('project.report.register-nextcloud');
 
     Route::post('/project/report-monitoring/{report}/team-files/{teamFile}/upload', 'ProjectController@reportTeamFileUpload')
-        ->middleware('permission:monitoring-laporan-upload-laporan')
+        ->middleware([
+            'permission:edit-monitoring-laporan',
+            'permission:monitoring-laporan-upload-laporan',
+        ])
         ->name('project.report.team-file.upload');
     Route::post('/project/report-monitoring/{report}/team-files/{teamFile}/register-nextcloud', 'ProjectController@reportTeamFileRegisterNextcloud')
-        ->middleware('permission:monitoring-laporan-upload-laporan')
+        ->middleware([
+            'permission:edit-monitoring-laporan',
+            'permission:monitoring-laporan-upload-laporan',
+        ])
         ->name('project.report.team-file.register-nextcloud');
     Route::get('/project/report-monitoring/{report}/team-files/{teamFile}/download', 'ProjectController@reportTeamFileDownload')
         ->middleware('permission:monitoring-laporan-upload-laporan')
         ->name('project.report.team-file.download');
     Route::post('/project/report-monitoring/{report}/team-files/{teamFile}/assign-legacy', 'ProjectController@reportTeamFileAssignLegacy')
-        ->middleware('permission:monitoring-laporan-upload-laporan')
+        ->middleware([
+            'permission:edit-monitoring-laporan',
+            'permission:monitoring-laporan-upload-laporan',
+        ])
         ->name('project.report.team-file.assign-legacy');
 
     Route::post('/project/report-monitoring/{report}/resend-reminder', 'ProjectController@reportReminderResend')
@@ -141,29 +164,69 @@ Route::group(['middleware' => ['auth', 'verified', 'company.context']], function
         ->middleware('permission:monitoring-laporan-upload-laporan')
         ->name('project.report.download');
 
-    Route::get('/project/monitoring-ba', 'ProjectController@monitoringBA')->name('project.ba.monitoring');
-    Route::post('/project/monitoring-ba/{ba}/update', 'ProjectController@monitoringBAUpdate')->name('project.ba.monitoring.update');
-    Route::post('/project/monitoring-ba/{ba}/signers', 'ProjectController@monitoringBASignersUpdate')->name('project.ba.monitoring.signers.update');
-    Route::post('/project/monitoring-ba/{ba}/comments', 'ProjectController@monitoringBACommentStore')->name('project.ba.comments.store');
+    Route::get('/project/monitoring-ba', 'ProjectController@monitoringBA')
+        ->middleware('permission:view-monitoring-ba|edit-monitoring-ba')
+        ->name('project.ba.monitoring');
+    Route::post('/project/monitoring-ba/{ba}/update', 'ProjectController@monitoringBAUpdate')
+        ->middleware('permission:edit-monitoring-ba')
+        ->name('project.ba.monitoring.update');
+    Route::post('/project/monitoring-ba/{ba}/signers', 'ProjectController@monitoringBASignersUpdate')
+        ->middleware('permission:edit-monitoring-ba')
+        ->name('project.ba.monitoring.signers.update');
+    Route::post('/project/monitoring-ba/{ba}/comments', 'ProjectController@monitoringBACommentStore')
+        ->middleware('permission:view-monitoring-ba|edit-monitoring-ba')
+        ->name('project.ba.comments.store');
     Route::get('/project/monitoring-ba/{ba}/upload', 'ProjectController@monitoringBAUploadForm')
-        ->middleware('permission:monitoring-laporan-upload-laporan')
+        ->middleware([
+            'permission:edit-monitoring-ba',
+            'permission:monitoring-laporan-upload-laporan',
+        ])
         ->name('project.ba.upload.form');
     Route::post('/project/monitoring-ba/{ba}/upload', 'ProjectController@monitoringBAUpload')
-        ->middleware('permission:monitoring-laporan-upload-laporan')
+        ->middleware([
+            'permission:edit-monitoring-ba',
+            'permission:monitoring-laporan-upload-laporan',
+        ])
         ->name('project.ba.upload');
     Route::get('/project/monitoring-ba/{ba}/download', 'ProjectController@monitoringBADownload')
         ->middleware('permission:monitoring-laporan-upload-laporan')
         ->name('project.ba.download');
-    Route::post('/project/{project}/comments', 'ProjectController@projectCommentStore')->name('project.comments.store');
-    Route::get('/project/monitoring-ba/export/pdf', 'ProjectController@exportBAPdf')->name('project.ba.export.pdf');
-    Route::get('/project/monitoring-ba/export/excel', 'ProjectController@exportBAExcel')->name('project.ba.export.excel');
+    Route::post('/project/{project}/comments', 'ProjectController@projectCommentStore')
+        ->middleware('permission:view-project|edit-project|maintenance-project|edit-maintenance-project|view-monitoring-laporan|edit-monitoring-laporan|view-monitoring-ba|edit-monitoring-ba')
+        ->name('project.comments.store');
+    Route::get('/project/monitoring-ba/export/pdf', 'ProjectController@exportBAPdf')
+        ->middleware('permission:view-monitoring-ba|edit-monitoring-ba')
+        ->name('project.ba.export.pdf');
+    Route::get('/project/monitoring-ba/export/excel', 'ProjectController@exportBAExcel')
+        ->middleware('permission:view-monitoring-ba|edit-monitoring-ba')
+        ->name('project.ba.export.excel');
 
     Route::resource('category', 'CategoryController')->except('show');
     Route::resource('customer', 'MCustomerController')->except('show');
     Route::resource('sales', 'MSalesController')->except('show');
     Route::resource('team-support', 'TeamSupportController')->except('show');
     Route::resource('post', 'PostController');
-    Route::resource('project', 'ProjectController');
+    Route::get('/project', 'ProjectController@index')
+        ->middleware('permission:view-project|edit-project')
+        ->name('project.index');
+    Route::get('/project/create', 'ProjectController@create')
+        ->middleware('permission:create-project')
+        ->name('project.create');
+    Route::post('/project', 'ProjectController@store')
+        ->middleware('permission:create-project')
+        ->name('project.store');
+    Route::get('/project/{project}', 'ProjectController@show')
+        ->middleware('permission:view-project|edit-project|maintenance-project|edit-maintenance-project')
+        ->name('project.show');
+    Route::get('/project/{project}/edit', 'ProjectController@edit')
+        ->middleware('permission:edit-project')
+        ->name('project.edit');
+    Route::match(['put', 'patch'], '/project/{project}', 'ProjectController@update')
+        ->middleware('permission:edit-project|edit-maintenance-project')
+        ->name('project.update');
+    Route::delete('/project/{project}', 'ProjectController@destroy')
+        ->middleware('permission:edit-project')
+        ->name('project.destroy');
     Route::get('/projects/get-team-supports', 'ProjectController@getTeamSupports')->name('projects.get-team-supports');
     Route::get('/projects/by-companies', 'ProjectController@getProjectsByCompany')->name('projects.by-companies');
     /*

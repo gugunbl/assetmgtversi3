@@ -37,6 +37,7 @@ use App\Services\NextcloudWebDavException;
 use App\Services\ProjectReportPeriodReminder;
 use App\Services\ProjectReportTeamFiles as ProjectReportTeamFilesService;
 use App\Services\ProjectReportPeriodGenerator;
+use App\Services\MentionService;
 
 
 class ProjectController extends Controller
@@ -383,7 +384,14 @@ public function store(Request $request)
         : 'Project & TOP Implementasi berhasil disimpan';
 
     flash($successMessage)->success();
-    return redirect()->route('project.index');
+    if (Auth::user()->canAny(['view-project', 'edit-project'])) {
+        return redirect()->route('project.index');
+    }
+    if (Auth::user()->canAny(['maintenance-project', 'edit-maintenance-project'])) {
+        return redirect()->route('project.maintenance');
+    }
+
+    return redirect()->route('home');
 }
 
 
@@ -568,6 +576,7 @@ public function update(Request $request, Project $project)
         'top_maintenance_signers'  => 'nullable|array',
         'top_maintenance_signers.*'=> 'nullable|array',
         'top_maintenance_signers.*.*' => 'nullable|in:1',
+        'top_maintenance.*.status' => 'nullable|in:planned,wait_reporting,submitted,revision,paid',
         'team_support'             => 'nullable|array',
         'team_support.*'           => 'exists:m_team_supports,id',
         'project_report_total'     => 'nullable|integer|min:0|max:60',
@@ -971,6 +980,8 @@ public function update(Request $request, Project $project)
         }
 
         $title = 'Monitoring Laporan';
+        $mentionUsers = app(MentionService::class)
+            ->users(app(CompanyContext::class)->getActiveCompanyId());
         return view('project.monitoring-laporan', compact(
             'reports',
             'title',
@@ -981,7 +992,8 @@ public function update(Request $request, Project $project)
             'selectedProjectId',
             'activeTab',
             'allReportsCount',
-            'actionReportsCount'
+            'actionReportsCount',
+            'mentionUsers'
         ));
     }
 
@@ -1545,65 +1557,485 @@ public function update(Request $request, Project $project)
 
     public function monitoringBA(Request $request)
     {
-        $search = $request->search;
-        $pm_maintenance = $request->pm_maintenance;
-        $activeTab = in_array($request->tab, ['progress', 'open', 'paid'], true) ? $request->tab : 'progress';
+        $data = $this->buildMonitoringBADashboardData($request);
 
-        $query = \App\ProjectTopMaintenance::with(['project.mPMMaintenance', 'project.comments.user', 'comments.user', 'statusLogs.user'])
-            ->whereHas('project');
+        return view('project.monitoring-ba', $data);
+    }
 
-        // Filter PM Maintenance
+    private function buildMonitoringBADashboardData(Request $request): array
+    {
+        $search = trim((string) $request->query('search', ''));
+        $pm_maintenance = $request->query('pm_maintenance');
+        $activeTab = in_array($request->query('tab'), ['progress', 'open', 'paid'], true) ? $request->query('tab') : 'progress';
+        $healthFilter = in_array($request->query('health'), ['all', 'attention', 'overdue'], true) ? $request->query('health') : 'all';
+        $sortBy = in_array($request->query('sort'), ['priority', 'name', 'progress_asc', 'progress_desc'], true) ? $request->query('sort') : 'priority';
+        $selectedProjectId = $request->filled('project_id') ? (int) $request->query('project_id') : null;
+
+        $projectsQuery = Project::with([
+            'mPMMaintenance',
+            'topMaintenance' => function ($q) {
+                $q->orderBy('top_ke', 'asc');
+            },
+            'topMaintenance.comments.user',
+            'topMaintenance.statusLogs.user',
+            'comments.user',
+        ])->where('status_maintenance', 1);
+
         if ($pm_maintenance) {
-            $query->whereHas('project', function ($q) use ($pm_maintenance) {
-                $q->where('pm_maintenance', $pm_maintenance);
-            });
+            $projectsQuery->where('pm_maintenance', $pm_maintenance);
         }
 
-        // Search Nama Project
-        if ($search) {
-            $query->whereHas('project', function ($q) use ($search) {
-                $q->where('nama_project', 'like', "%{$search}%");
-            });
+        if ($search !== '') {
+            $projectsQuery->where('nama_project', 'like', "%{$search}%");
         }
 
-        $tabCountsQuery = clone $query;
-        $today = \Carbon\Carbon::today()->format('Y-m-d');
-        $progressCount = (clone $tabCountsQuery)->where('status', '!=', 'paid')->where('periode_end', '<=', $today)->count();
-        $openCount = (clone $tabCountsQuery)->where('status', '!=', 'paid')->where('periode_end', '>', $today)->count();
-        $paidCount = (clone $tabCountsQuery)->where('status', 'paid')->count();
+        $allMatchingProjects = $projectsQuery->get();
 
-        $this->applyMonitoringBATab($query, $activeTab, $today);
+        $today = \Carbon\Carbon::today();
+        $threeMonthsAgo = $today->copy()->subMonths(3);
+        $canUploadBA = Auth::user()->can('monitoring-laporan-upload-laporan')
+            && Auth::user()->can('edit-monitoring-ba');
 
-        // --- CALCULATE SUMMARY ---
-        // clone query to count before pagination
-        $countQuery = clone $query;
-        $totalBA = $countQuery->count();
-        $totalProjects = $countQuery->distinct('project_id')->count('project_id');
-        // --- END CALCULATE ---
+        $globalCounts = [
+            'total_projects' => $allMatchingProjects->count(),
+            'total_ba' => 0,
+            'total_registered_ba' => 0,
+            'selesai' => 0,
+            'berjalan' => 0,
+            'overdue' => 0,
+        ];
 
-        $mainQuery = clone $query;
-        $minPeriodStatus = $activeTab === 'paid' ? 'ptm2.status = "paid"' : 'ptm2.status != "paid"';
-        $mainQuery->join('m_project', 'project_top_maintenance.project_id', '=', 'm_project.id_project')
-            ->select('project_top_maintenance.*')
-            ->selectRaw('(SELECT MIN(periode_end) FROM project_top_maintenance as ptm2 WHERE ptm2.project_id = project_top_maintenance.project_id AND ' . $minPeriodStatus . ') as min_periode_end')
-            ->orderByRaw('min_periode_end IS NULL')
-            ->orderBy('min_periode_end', 'asc')
-            ->orderBy('m_project.nama_project', 'asc')
-            ->orderBy('project_top_maintenance.periode_end', 'asc');
+        $filterCounts = [
+            'all' => $allMatchingProjects->count(),
+            'attention' => 0,
+            'overdue' => 0,
+        ];
 
-        $queryForOffset = clone $mainQuery;
-
-        $listBA = $mainQuery->paginate(15)->appends($request->query());
-
-        $offset = ($listBA->currentPage() - 1) * $listBA->perPage();
-        $startProjectCounter = 0;
-        if ($offset > 0) {
-            $prevBAs = $queryForOffset->limit($offset)->pluck('project_top_maintenance.project_id');
-            $startProjectCounter = collect($prevBAs)->unique()->count();
-            if ($listBA->count() > 0 && collect($prevBAs)->last() == $listBA->first()->project_id) {
-                $startProjectCounter--;
+        $blockerKeywords = ['kendala', 'hambatan', 'revisi', 'revision', 'overdue', 'terlambat', 'belum', 'tunggu', 'menunggu', 'reject', 'gagal', 'pending', 'masalah', 'issue', 'blokir', 'hold'];
+        $latestTimestamp = null;
+        $trackLatest = function ($dt) use (&$latestTimestamp) {
+            if (!$dt) {
+                return;
             }
-        }
+            $carbon = $dt instanceof \Carbon\Carbon ? $dt : \Carbon\Carbon::parse($dt);
+            if ($latestTimestamp === null || $carbon->gt($latestTimestamp)) {
+                $latestTimestamp = $carbon;
+            }
+        };
+
+        $projectItems = $allMatchingProjects->map(function ($project) use ($today, $threeMonthsAgo, $canUploadBA, $blockerKeywords, &$globalCounts, &$filterCounts, $trackLatest) {
+            $bas = $project->topMaintenance->sortBy('top_ke')->values();
+            $signerTotal = (int) ($project->top_maintenance_signer_total ?? 0);
+            $signerLabels = !empty($project->top_maintenance_notes)
+                ? array_values(array_filter(array_map('trim', explode(';', $project->top_maintenance_notes)), function ($v) { return $v !== ''; }))
+                : [];
+
+            $selesaiCount = 0;
+            $berjalanCount = 0;
+            $overdueCount = 0;
+            $overdueSevereCount = 0;
+            $berjalanSevereCount = 0;
+            $revisionCount = 0;
+            $waitReportingCount = 0;
+            $unpaidCount = 0;
+            $statusCounts = [
+                'planned' => 0,
+                'wait_reporting' => 0,
+                'submitted' => 0,
+                'revision' => 0,
+                'paid' => 0,
+            ];
+            $minPendingEnd = null;
+
+            $baPayloads = [];
+            $timelineEvents = [];
+            $allComments = [];
+
+            foreach ($bas as $ba) {
+                $trackLatest($ba->updated_at);
+
+                $selectedSigners = json_decode($ba->signers ?? '[]', true);
+                if (!is_array($selectedSigners)) {
+                    $selectedSigners = [];
+                }
+                $selectedSigners = array_values(array_unique(array_map('intval', $selectedSigners)));
+                $signedCount = count($selectedSigners);
+
+                $endDate = $ba->periode_end ? \Carbon\Carbon::parse($ba->periode_end)->startOfDay() : null;
+                $startDate = $ba->periode_start ? \Carbon\Carbon::parse($ba->periode_start)->startOfDay() : null;
+
+                $isPaid = $ba->status === 'paid';
+                $isPastDue = !$isPaid && $endDate !== null && $endDate->lte($today);
+                $isSevereOverdue = $isPastDue && $endDate->lt($threeMonthsAgo);
+                $isBerjalan = $isPastDue && in_array($ba->status, ['submitted', 'revision'], true);
+                $isOverdue = $isPastDue && in_array($ba->status, ['planned', 'wait_reporting'], true);
+
+                if ($ba->status === 'revision') {
+                    $revisionCount++;
+                }
+                if ($ba->status === 'wait_reporting') {
+                    $waitReportingCount++;
+                }
+                if (array_key_exists($ba->status, $statusCounts)) {
+                    $statusCounts[$ba->status]++;
+                }
+
+                if ($isPaid) {
+                    $selesaiCount++;
+                    $conditionKey = 'completed';
+                    $conditionLabel = 'Completed';
+                    $conditionTone = 'success';
+                } else {
+                    $unpaidCount++;
+
+                    if ($isBerjalan) {
+                        $berjalanCount++;
+                        if ($isSevereOverdue) {
+                            $berjalanSevereCount++;
+                        }
+                    }
+
+                    if ($isOverdue) {
+                        $overdueCount++;
+                        if ($isSevereOverdue) {
+                            $overdueSevereCount++;
+                        }
+                    }
+
+                    if ($isPastDue) {
+                        if ($isSevereOverdue) {
+                            $conditionKey = 'overdue_severe';
+                            $conditionLabel = 'Overdue > 3 bulan';
+                            $conditionTone = 'danger';
+                        } else {
+                            $conditionKey = 'overdue';
+                            $conditionLabel = 'Jatuh tempo';
+                            $conditionTone = 'warning';
+                        }
+                    } else {
+                        $conditionKey = 'on_schedule';
+                        $conditionLabel = 'On Schedule';
+                        $conditionTone = 'info';
+                    }
+                }
+
+                if (!$isPaid && $endDate !== null && ($minPendingEnd === null || $endDate->lt($minPendingEnd))) {
+                    $minPendingEnd = $endDate;
+                }
+
+                $signersList = [];
+                for ($idx = 1; $idx <= $signerTotal; $idx++) {
+                    $signersList[] = [
+                        'index' => $idx,
+                        'label' => $signerLabels[$idx - 1] ?? ('User ' . $idx),
+                        'checked' => in_array($idx, $selectedSigners, true),
+                    ];
+                }
+
+                $baPayloads[] = [
+                    'id' => $ba->id,
+                    'top_ke' => $ba->top_ke,
+                    'periode_start' => $startDate ? $startDate->format('d M Y') : '-',
+                    'periode_end' => $endDate ? $endDate->format('d M Y') : '-',
+                    'status' => $ba->status,
+                    'status_label' => $this->baStatusLabel($ba->status),
+                    'signer_total' => $signerTotal,
+                    'signer_done' => $signedCount,
+                    'signers' => $signersList,
+                    'condition_key' => $conditionKey,
+                    'condition_label' => $conditionLabel,
+                    'condition_tone' => $conditionTone,
+                    'uploaded_file' => (bool) $ba->uploaded_file,
+                    'uploaded_original_name' => $ba->uploaded_original_name ?: ($ba->uploaded_file ? basename($ba->uploaded_file) : null),
+                    'uploaded_at' => $ba->uploaded_at ? $ba->uploaded_at->format('d M Y H:i') : null,
+                    'download_url' => ($ba->uploaded_file && $canUploadBA) ? route('project.ba.download', $ba->id) : null,
+                    'upload_url' => ($isPaid && $canUploadBA) ? route('project.ba.upload.form', $ba->id) : null,
+                    'can_upload' => $canUploadBA,
+                ];
+
+                // Status logs -> Timeline
+                foreach ($ba->statusLogs as $log) {
+                    $trackLatest($log->created_at);
+                    $timelineEvents[] = [
+                        'timestamp' => $log->created_at ? $log->created_at->timestamp : 0,
+                        'date_label' => $log->created_at ? $log->created_at->format('d M Y, H:i') : '-',
+                        'top_label' => 'TOP ' . $ba->top_ke,
+                        'type' => 'status',
+                        'title' => sprintf('Status %s → %s', $this->baStatusLabel($log->old_status ?: '-'), $this->baStatusLabel($log->new_status ?: '-')),
+                        'actor' => $log->user->name ?? 'Sistem',
+                        'is_priority' => in_array($log->new_status, ['revision', 'paid'], true),
+                    ];
+                }
+
+                // File upload event -> Timeline
+                if ($ba->uploaded_at) {
+                    $trackLatest($ba->uploaded_at);
+                    $timelineEvents[] = [
+                        'timestamp' => $ba->uploaded_at->timestamp,
+                        'date_label' => $ba->uploaded_at->format('d M Y, H:i'),
+                        'top_label' => 'TOP ' . $ba->top_ke,
+                        'type' => 'document',
+                        'title' => 'Dokumen BA diunggah (' . ($ba->uploaded_original_name ?: basename($ba->uploaded_file)) . ')',
+                        'actor' => '-',
+                        'is_priority' => false,
+                    ];
+                }
+
+                // BA-specific comments
+                foreach ($ba->comments as $baComment) {
+                    $trackLatest($baComment->created_at);
+                    $lower = mb_strtolower($baComment->comment ?? '');
+                    $isBlocker = false;
+                    foreach ($blockerKeywords as $kw) {
+                        if (mb_strpos($lower, $kw) !== false) {
+                            $isBlocker = true;
+                            break;
+                        }
+                    }
+                    $allComments[] = [
+                        'timestamp' => $baComment->created_at ? $baComment->created_at->timestamp : 0,
+                        'date_label' => $baComment->created_at ? $baComment->created_at->format('d M Y, H:i') : '-',
+                        'top_label' => 'TOP ' . $ba->top_ke,
+                        'user_name' => $baComment->user->name ?? 'Unknown',
+                        'comment' => $baComment->comment,
+                        'source' => 'ba',
+                        'is_blocker' => $isBlocker,
+                    ];
+                }
+            }
+
+            // Project-level comments
+            foreach ($project->comments as $pComment) {
+                $trackLatest($pComment->created_at);
+                $text = (string) ($pComment->comment ?? '');
+                $topLabel = null;
+                if (preg_match('/\bTOP\s+(\d+)\b/i', $text, $m)) {
+                    $topLabel = 'TOP ' . $m[1];
+                }
+                $lower = mb_strtolower($text);
+                $isBlocker = false;
+                foreach ($blockerKeywords as $kw) {
+                    if (mb_strpos($lower, $kw) !== false) {
+                        $isBlocker = true;
+                        break;
+                    }
+                }
+                $allComments[] = [
+                    'timestamp' => $pComment->created_at ? $pComment->created_at->timestamp : 0,
+                    'date_label' => $pComment->created_at ? $pComment->created_at->format('d M Y, H:i') : '-',
+                    'top_label' => $topLabel,
+                    'user_name' => $pComment->user->name ?? 'Unknown',
+                    'comment' => $text,
+                    'source' => 'project',
+                    'is_blocker' => $isBlocker,
+                ];
+            }
+
+            usort($allComments, function ($a, $b) {
+                return $b['timestamp'] <=> $a['timestamp'];
+            });
+
+            // Deduplicate identical comment text+timestamp+user if logged in both tables
+            $uniqueComments = [];
+            $seenCommentKeys = [];
+            foreach ($allComments as $item) {
+                $key = $item['timestamp'] . '|' . $item['user_name'] . '|' . $item['comment'];
+                if (isset($seenCommentKeys[$key])) {
+                    continue;
+                }
+                $seenCommentKeys[$key] = true;
+                $uniqueComments[] = $item;
+            }
+
+            // Merge comments into timeline if not already represented
+            foreach (array_slice($uniqueComments, 0, 15) as $cItem) {
+                $timelineEvents[] = [
+                    'timestamp' => $cItem['timestamp'],
+                    'date_label' => $cItem['date_label'],
+                    'top_label' => $cItem['top_label'] ?: 'Project',
+                    'type' => $cItem['is_blocker'] ? 'issue' : 'comment',
+                    'title' => $cItem['comment'],
+                    'actor' => $cItem['user_name'],
+                    'is_priority' => $cItem['is_blocker'],
+                ];
+            }
+
+            usort($timelineEvents, function ($a, $b) {
+                return $b['timestamp'] <=> $a['timestamp'];
+            });
+
+            $latestBlocker = null;
+            foreach ($uniqueComments as $cItem) {
+                if ($cItem['is_blocker']) {
+                    $latestBlocker = $cItem;
+                    break;
+                }
+            }
+            if ($latestBlocker === null && !empty($uniqueComments)) {
+                $latestBlocker = $uniqueComments[0];
+            }
+
+            $totalProjectBA = $bas->count();
+            $progressPercent = $totalProjectBA > 0 ? (int) round(($selesaiCount / $totalProjectBA) * 100) : 0;
+
+            // Project Health
+            $reasons = [];
+            $severeOverdueTotal = $overdueSevereCount + $berjalanSevereCount;
+            if ($severeOverdueTotal > 0) {
+                $reasons[] = $severeOverdueTotal . ' BA overdue (> 3 bulan)';
+            }
+            $regularOverdue = ($overdueCount - $overdueSevereCount)
+                + ($berjalanCount - $berjalanSevereCount);
+            if ($regularOverdue > 0) {
+                $reasons[] = $regularOverdue . ' BA jatuh tempo';
+            }
+            if ($revisionCount > 0) {
+                $reasons[] = $revisionCount . ' BA berstatus Revision';
+            }
+            if ($waitReportingCount > 0) {
+                $reasons[] = $waitReportingCount . ' BA menunggu laporan ditandatangani';
+            }
+
+            if ($severeOverdueTotal > 0) {
+                $healthKey = 'critical';
+                $healthLabel = 'Overdue';
+                $healthTone = 'danger';
+                $priorityRank = 1;
+                $healthReason = 'Terdapat ' . implode(' dan ', $reasons) . '.';
+            } elseif ($overdueCount > 0 || $berjalanCount > 0 || $revisionCount > 0 || $waitReportingCount > 0) {
+                $healthKey = 'attention';
+                $healthLabel = 'Perlu Atensi';
+                $healthTone = 'warning';
+                $priorityRank = 2;
+                $healthReason = 'Terdapat ' . implode(', ', $reasons) . '.';
+            } elseif ($selesaiCount === $totalProjectBA && $totalProjectBA > 0) {
+                $healthKey = 'normal';
+                $healthLabel = 'Normal';
+                $healthTone = 'success';
+                $priorityRank = 4;
+                $healthReason = 'Seluruh BA (' . $totalProjectBA . ') telah berstatus Paid.';
+            } else {
+                $healthKey = 'in_progress';
+                $healthLabel = 'Berjalan';
+                $healthTone = 'info';
+                $priorityRank = 3;
+                $healthReason = $totalProjectBA === 0
+                    ? 'Belum ada BA/TOP maintenance pada project ini.'
+                    : 'Seluruh BA aktif berjalan sesuai jadwal.';
+            }
+
+            $globalCounts['total_ba'] += $unpaidCount;
+            $globalCounts['total_registered_ba'] += $totalProjectBA;
+            $globalCounts['selesai'] += $selesaiCount;
+            $globalCounts['berjalan'] += $berjalanCount;
+            $globalCounts['overdue'] += $overdueCount;
+
+            $hasOverdue = $overdueCount > 0 || $berjalanCount > 0;
+            if (in_array($healthKey, ['critical', 'attention'], true)) {
+                $filterCounts['attention']++;
+            }
+            if ($hasOverdue) {
+                $filterCounts['overdue']++;
+            }
+
+            $periodeStartProject = $project->tanggal_mulai_maintenance
+                ? \Carbon\Carbon::parse($project->tanggal_mulai_maintenance)->format('d M Y')
+                : ($bas->first() && $bas->first()->periode_start ? \Carbon\Carbon::parse($bas->first()->periode_start)->format('d M Y') : null);
+            $periodeEndProject = $project->tanggal_akhir_maintenance
+                ? \Carbon\Carbon::parse($project->tanggal_akhir_maintenance)->format('d M Y')
+                : ($bas->last() && $bas->last()->periode_end ? \Carbon\Carbon::parse($bas->last()->periode_end)->format('d M Y') : null);
+
+            $periodeProjectLabel = ($periodeStartProject || $periodeEndProject)
+                ? (($periodeStartProject ?: '-') . ' – ' . ($periodeEndProject ?: '-'))
+                : 'Belum tersedia';
+
+            return [
+                'id' => $project->id_project,
+                'nama_project' => $project->nama_project ?? '-',
+                'customer' => $project->customer ?: '-',
+                'nomor_spk' => $project->nomor_spk ?: 'SPK belum tersedia',
+                'pm_name' => $project->mPMMaintenance->nama_pm ?? 'PM belum ditentukan',
+                'periode_project' => $periodeProjectLabel,
+                'edit_url' => Auth::user()->can('edit-maintenance-project')
+                    ? route('project.maintenance.edit', $project->id_project)
+                    : (Auth::user()->can('edit-project') ? route('project.edit', $project->id_project) : null),
+                'comment_store_url' => route('project.comments.store', $project->id_project),
+                'total_ba' => $totalProjectBA,
+                'unpaid_ba_count' => $unpaidCount,
+                'selesai_count' => $selesaiCount,
+                'berjalan_count' => $berjalanCount,
+                'wait_reporting_count' => $waitReportingCount,
+                'overdue_count' => $overdueCount,
+                'has_overdue' => $hasOverdue,
+                'overdue_severe_count' => $overdueSevereCount,
+                'status_counts' => $statusCounts,
+                'progress_percent' => $progressPercent,
+                'health_key' => $healthKey,
+                'health_label' => $healthLabel,
+                'health_tone' => $healthTone,
+                'health_reason' => $healthReason,
+                'priority_rank' => $priorityRank,
+                'min_pending_end_ts' => $minPendingEnd ? $minPendingEnd->timestamp : PHP_INT_MAX,
+                'latest_blocker' => $latestBlocker,
+                'comments_count' => count($uniqueComments),
+                'comments' => $uniqueComments,
+                'timeline' => array_slice($timelineEvents, 0, 20),
+                'bas' => $baPayloads,
+            ];
+        });
+
+        // Apply Health Filter
+        $filteredProjects = $projectItems->filter(function ($item) use ($healthFilter) {
+            if ($healthFilter === 'attention') {
+                return in_array($item['health_key'], ['critical', 'attention'], true);
+            }
+            if ($healthFilter === 'overdue') {
+                return $item['has_overdue'];
+            }
+            return true;
+        })->values();
+
+        // Apply Sorting
+        $sortedProjects = $filteredProjects->sort(function ($a, $b) use ($sortBy) {
+            if ($sortBy === 'name') {
+                return strcasecmp($a['nama_project'], $b['nama_project']);
+            }
+            if ($sortBy === 'progress_asc') {
+                return $a['progress_percent'] <=> $b['progress_percent'] ?: strcasecmp($a['nama_project'], $b['nama_project']);
+            }
+            if ($sortBy === 'progress_desc') {
+                return $b['progress_percent'] <=> $a['progress_percent'] ?: strcasecmp($a['nama_project'], $b['nama_project']);
+            }
+            // Default: priority
+            if ($a['priority_rank'] !== $b['priority_rank']) {
+                return $a['priority_rank'] <=> $b['priority_rank'];
+            }
+            if ($a['min_pending_end_ts'] !== $b['min_pending_end_ts']) {
+                return $a['min_pending_end_ts'] <=> $b['min_pending_end_ts'];
+            }
+            return strcasecmp($a['nama_project'], $b['nama_project']);
+        })->values();
+
+        // Assign sequential display numbers (01, 02, ...)
+        $numberedProjects = $sortedProjects->map(function ($item, $index) {
+            $item['display_number'] = str_pad($index + 1, 2, '0', STR_PAD_LEFT);
+            return $item;
+        })->values();
+
+        // Paginate project list for Monitoring Mode (10 projects per page)
+        $perPage = 10;
+        $currentPage = \Illuminate\Pagination\LengthAwarePaginator::resolveCurrentPage();
+        $pagedItems = $numberedProjects->slice(($currentPage - 1) * $perPage, $perPage)->values();
+        $paginatedProjects = new \Illuminate\Pagination\LengthAwarePaginator(
+            $pagedItems,
+            $numberedProjects->count(),
+            $perPage,
+            $currentPage,
+            [
+                'path' => $request->url(),
+                'query' => $request->query(),
+            ]
+        );
 
         $listPM = DB::table('m_project_manager')
             ->where('status', 1)
@@ -1611,51 +2043,135 @@ public function update(Request $request, Project $project)
             ->orderBy('nama_pm')
             ->get();
 
-        $title = 'Monitoring BA (TOP Maintenance)';
+        $totalBA = $globalCounts['total_ba'];
+        $totalRegisteredBA = $globalCounts['total_registered_ba'];
+        $kpi = [
+            'total_projects' => $globalCounts['total_projects'],
+            'total_ba' => $totalBA,
+            'total_registered_ba' => $totalRegisteredBA,
+            'selesai' => $globalCounts['selesai'],
+            'selesai_pct' => $totalRegisteredBA > 0 ? (int) round(($globalCounts['selesai'] / $totalRegisteredBA) * 100) : 0,
+            'berjalan' => $globalCounts['berjalan'],
+            'berjalan_pct' => $totalRegisteredBA > 0 ? (int) round(($globalCounts['berjalan'] / $totalRegisteredBA) * 100) : 0,
+            'overdue' => $globalCounts['overdue'],
+            'overdue_pct' => $totalRegisteredBA > 0 ? (int) round(($globalCounts['overdue'] / $totalRegisteredBA) * 100) : 0,
+        ];
 
-        return view('project.monitoring-ba', compact('listBA', 'listPM', 'search', 'pm_maintenance', 'title', 'activeTab', 'totalProjects', 'totalBA', 'startProjectCounter', 'progressCount', 'openCount', 'paidCount'));
+        $lastUpdatedLabel = $latestTimestamp ? $latestTimestamp->format('d M Y, H:i') : 'Belum tersedia';
+        $title = 'Monitoring BA (TOP Maintenance)';
+        $mentionUsers = app(MentionService::class)
+            ->users(app(CompanyContext::class)->getActiveCompanyId());
+
+        return compact(
+            'paginatedProjects',
+            'numberedProjects',
+            'listPM',
+            'search',
+            'pm_maintenance',
+            'activeTab',
+            'healthFilter',
+            'sortBy',
+            'selectedProjectId',
+            'kpi',
+            'filterCounts',
+            'lastUpdatedLabel',
+            'title',
+            'mentionUsers'
+        );
+    }
+
+    private function baStatusLabel($status): string
+    {
+        $labels = [
+            'planned' => 'Planned',
+            'wait_reporting' => 'Wait Reporting',
+            'submitted' => 'Submitted',
+            'revision' => 'Revision',
+            'paid' => 'Paid',
+        ];
+
+        return $labels[$status] ?? ucfirst((string) $status);
     }
 
     public function exportBAPdf(Request $request)
     {
-        $search = $request->search;
-        $pm_maintenance = $request->pm_maintenance;
-        $activeTab = in_array($request->tab, ['progress', 'open', 'paid'], true) ? $request->tab : 'progress';
+        $data = $this->buildMonitoringBADashboardData($request);
+        $projects = $data['numberedProjects'];
 
-        $query = \App\ProjectTopMaintenance::with(['project.mPMMaintenance'])
-            ->whereHas('project');
-
-        $today = \Carbon\Carbon::today()->format('Y-m-d');
-        $this->applyMonitoringBATab($query, $activeTab, $today);
-
-        if ($pm_maintenance) {
-            $query->whereHas('project', function ($q) use ($pm_maintenance) {
-                $q->where('pm_maintenance', $pm_maintenance);
-            });
+        if ($request->filled('project_id') && $request->query('scope') === 'single') {
+            $targetId = (int) $request->query('project_id');
+            $projects = $projects->where('id', $targetId)->values();
         }
 
-        if ($search) {
-            $query->whereHas('project', function ($q) use ($search) {
-                $q->where('nama_project', 'like', "%{$search}%");
-            });
-        }
+        $projects = $projects->map(function ($project) {
+            $summaryRows = [];
+            $paidRun = [];
 
-        $minPeriodStatus = $activeTab === 'paid' ? 'ptm2.status = "paid"' : 'ptm2.status != "paid"';
-        $listBA = $query->join('m_project', 'project_top_maintenance.project_id', '=', 'm_project.id_project')
-            ->select('project_top_maintenance.*')
-            ->selectRaw('(SELECT MIN(periode_end) FROM project_top_maintenance as ptm2 WHERE ptm2.project_id = project_top_maintenance.project_id AND ' . $minPeriodStatus . ') as min_periode_end')
-            ->orderBy('min_periode_end', 'asc')
-            ->orderBy('m_project.nama_project', 'asc')
-            ->orderBy('project_top_maintenance.periode_end', 'asc')
-            ->get();
+            $flushPaidRun = function () use (&$paidRun, &$summaryRows) {
+                if (empty($paidRun)) {
+                    return;
+                }
+                if (count($paidRun) === 1) {
+                    $single = $paidRun[0];
+                    $summaryRows[] = [
+                        'is_recap' => false,
+                        'top_label' => 'TOP ' . $single['top_ke'],
+                        'periode_label' => $single['periode_start'] . ' – ' . $single['periode_end'],
+                        'status' => $single['status'],
+                        'status_label' => $single['status_label'],
+                        'signer_label' => $single['signer_done'] . '/' . $single['signer_total'],
+                        'condition_tone' => $single['condition_tone'],
+                        'condition_label' => $single['condition_label'],
+                    ];
+                } else {
+                    $first = $paidRun[0];
+                    $last = $paidRun[count($paidRun) - 1];
+                    $summaryRows[] = [
+                        'is_recap' => true,
+                        'top_label' => 'TOP ' . $first['top_ke'] . ' – ' . $last['top_ke'],
+                        'periode_label' => $first['periode_start'] . ' s/d ' . $last['periode_end'],
+                        'status' => 'paid',
+                        'status_label' => 'Paid (' . count($paidRun) . ' TOP)',
+                        'signer_label' => 'Sudah Paid',
+                        'condition_tone' => 'success',
+                        'condition_label' => 'Completed',
+                    ];
+                }
+                $paidRun = [];
+            };
 
-        $tabTitles = ['progress' => 'Progress BA', 'open' => 'BA Open', 'paid' => 'Paid & Dokumen'];
-        $title = 'Monitoring BA (TOP Maintenance) - ' . $tabTitles[$activeTab];
+            foreach ($project['bas'] as $ba) {
+                if ($ba['status'] === 'paid') {
+                    $paidRun[] = $ba;
+                } else {
+                    $flushPaidRun();
+                    $summaryRows[] = [
+                        'is_recap' => false,
+                        'top_label' => 'TOP ' . $ba['top_ke'],
+                        'periode_label' => $ba['periode_start'] . ' – ' . $ba['periode_end'],
+                        'status' => $ba['status'],
+                        'status_label' => $ba['status_label'],
+                        'signer_label' => $ba['signer_done'] . '/' . $ba['signer_total'],
+                        'condition_tone' => $ba['condition_tone'],
+                        'condition_label' => $ba['condition_label'],
+                    ];
+                }
+            }
+            $flushPaidRun();
 
-        $pdf = Pdf::loadView('project.monitoring-ba-pdf', compact('listBA', 'title'))
+            $project['ba_summary_rows'] = $summaryRows;
+            return $project;
+        });
+
+        $title = 'Monitoring BA (TOP Maintenance)';
+        $kpi = $data['kpi'];
+        $lastUpdatedLabel = $data['lastUpdatedLabel'];
+        $totalCount = $projects->count();
+
+        $pdf = Pdf::loadView('project.monitoring-ba-pdf', compact('projects', 'kpi', 'lastUpdatedLabel', 'totalCount', 'title'))
                   ->setPaper('A4', 'landscape');
 
-        return $pdf->download('Monitoring-BA-'.$activeTab.'-'.date('Ymd').'.pdf');
+        return $pdf->download('Monitoring-BA-Dashboard-' . date('Ymd') . '.pdf');
     }
 
     public function exportBAExcel(Request $request)
@@ -1665,7 +2181,9 @@ public function update(Request $request, Project $project)
         $activeTab = in_array($request->tab, ['progress', 'open', 'paid'], true) ? $request->tab : 'progress';
 
         $query = \App\ProjectTopMaintenance::with(['project.mPMMaintenance'])
-            ->whereHas('project');
+            ->whereHas('project', function ($q) {
+                $q->where('status_maintenance', 1);
+            });
 
         $today = \Carbon\Carbon::today()->format('Y-m-d');
         $this->applyMonitoringBATab($query, $activeTab, $today);
@@ -1698,7 +2216,7 @@ public function update(Request $request, Project $project)
     public function monitoringBAUpdate(Request $request, ProjectTopMaintenance $ba)
     {
         $request->validate([
-            'status' => 'required|string',
+            'status' => 'required|string|in:planned,wait_reporting,submitted,revision,paid',
             'comment' => 'nullable|string',
         ]);
 
@@ -1999,13 +2517,36 @@ public function update(Request $request, Project $project)
     {
         $request->validate([
             'comment' => 'required|string',
+            'source' => 'nullable|in:monitoring-ba,monitoring-laporan',
         ]);
 
-        ProjectComment::create([
-            'project_id' => $projectId,
+        $project = Project::findOrFail($projectId);
+
+        $comment = ProjectComment::create([
+            'project_id' => $project->id_project,
             'user_id' => Auth::id(),
             'comment' => $request->comment,
         ]);
+
+        $projectUrl = route('project.show', $project->id_project);
+        if ($request->input('source') === 'monitoring-ba') {
+            $projectUrl = route('project.ba.monitoring', [
+                'project_id' => $project->id_project,
+            ]);
+        } elseif ($request->input('source') === 'monitoring-laporan') {
+            $params = ['project' => $project->id_project];
+            if (!empty($project->customer)) {
+                $params['customer'] = $project->customer;
+            }
+            $projectUrl = route('project.report.monitoring', $params);
+        }
+
+        app(MentionService::class)->notifyProjectComment(
+            $project,
+            $comment->comment,
+            Auth::user()->name ?? 'User',
+            $projectUrl
+        );
 
         flash('Komentar Project berhasil disimpan!')->success();
         return back();

@@ -151,6 +151,16 @@ class ProjectNextcloudFolderLockTest extends TestCase
             {
                 return true;
             }
+
+            public function can($ability)
+            {
+                return true;
+            }
+
+            public function canAny($abilities)
+            {
+                return true;
+            }
         };
         Auth::shouldReceive('user')->andReturn($user);
         Auth::shouldReceive('id')->andReturn(1);

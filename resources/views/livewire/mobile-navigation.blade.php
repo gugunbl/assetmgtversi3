@@ -26,20 +26,20 @@
 
             <div class="mobile-submenu-list">
                 @if ($activeMenu === 'project')
-                    @can('view-project')
+                    @canany(['view-project', 'edit-project'])
                         <a href="{{ route('project.index') }}" class="{{ request()->routeIs('project.index') ? 'is-active' : '' }}">
                             <span class="mobile-submenu-icon"><i class="fas fa-folder-open"></i></span>
                             <span class="mobile-submenu-copy"><strong>Semua Project</strong><small>Lihat dan cari seluruh data project</small></span>
                             <i class="fas fa-chevron-right mobile-submenu-arrow"></i>
                         </a>
-                    @endcan
-                    @can('maintenance-project')
+                    @endcanany
+                    @canany(['maintenance-project', 'edit-maintenance-project'])
                         <a href="{{ route('project.maintenance') }}" class="{{ request()->routeIs('project.maintenance') ? 'is-active' : '' }}">
                             <span class="mobile-submenu-icon"><i class="fas fa-tools"></i></span>
                             <span class="mobile-submenu-copy"><strong>Data Maintenance</strong><small>Project dengan layanan maintenance</small></span>
                             <i class="fas fa-chevron-right mobile-submenu-arrow"></i>
                         </a>
-                    @endcan
+                    @endcanany
                     @can('create-project')
                         <a href="{{ route('project.create') }}" class="{{ request()->routeIs('project.create') ? 'is-active' : '' }}">
                             <span class="mobile-submenu-icon"><i class="fas fa-plus"></i></span>
@@ -47,18 +47,20 @@
                             <i class="fas fa-chevron-right mobile-submenu-arrow"></i>
                         </a>
                     @endcan
-                    @can('view-project')
+                    @canany(['view-monitoring-laporan', 'edit-monitoring-laporan'])
                         <a href="{{ route('project.report.monitoring') }}" class="{{ request()->routeIs('project.report.monitoring') ? 'is-active' : '' }}">
                             <span class="mobile-submenu-icon"><i class="fas fa-chart-line"></i></span>
                             <span class="mobile-submenu-copy"><strong>Monitoring Laporan</strong><small>Status laporan dan dokumen signoff</small></span>
                             <i class="fas fa-chevron-right mobile-submenu-arrow"></i>
                         </a>
+                    @endcanany
+                    @canany(['view-monitoring-ba', 'edit-monitoring-ba'])
                         <a href="{{ route('project.ba.monitoring') }}" class="{{ request()->routeIs('project.ba.monitoring') ? 'is-active' : '' }}">
                             <span class="mobile-submenu-icon"><i class="fas fa-file-signature"></i></span>
                             <span class="mobile-submenu-copy"><strong>Monitoring BA</strong><small>TOP, signer, dan progres berita acara</small></span>
                             <i class="fas fa-chevron-right mobile-submenu-arrow"></i>
                         </a>
-                    @endcan
+                    @endcanany
                 @elseif ($activeMenu === 'perangkat')
                     @can('view-perangkat')
                         <a href="{{ route('perangkat.index') }}" class="{{ request()->routeIs('perangkat.index') ? 'is-active' : '' }}">
@@ -160,7 +162,7 @@
             <a href="{{ route('home_user') }}" class="{{ request()->routeIs('home_user') ? 'active' : '' }}"><i class="fas fa-home"></i><span>Beranda</span></a>
         @endcan
 
-        @can('view-project')
+        @can('menu-project')
             <button type="button" wire:click="toggleMenu('project')" class="{{ request()->is('project*') || $activeMenu === 'project' ? 'active' : '' }}" aria-expanded="{{ $activeMenu === 'project' ? 'true' : 'false' }}"><i class="fas fa-layer-group"></i><span>Project</span></button>
         @endcan
         @canany(['view-perangkat', 'view-summary-perangkat', 'view-warehouse', 'perangkat-warehouse'])

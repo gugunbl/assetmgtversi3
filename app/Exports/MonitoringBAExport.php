@@ -48,7 +48,7 @@ class MonitoringBAExport implements FromCollection, WithHeadings, WithMapping, S
             $ba->top_ke,
             $ba->periode_start ? Carbon::parse($ba->periode_start)->format('d M Y') : '-',
             $ba->periode_end ? Carbon::parse($ba->periode_end)->format('d M Y') : '-',
-            strtoupper($ba->status),
+            strtoupper(str_replace('_', ' ', (string) $ba->status)),
             $ba->keterangan ?? '-',
         ];
     }

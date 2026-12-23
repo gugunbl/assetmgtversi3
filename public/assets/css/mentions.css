@@ -1,0 +1,54 @@
+.mention-box {
+    position: relative;
+}
+
+.mention-suggestions {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: calc(100% + 6px);
+    z-index: 1060;
+    max-height: 220px;
+    overflow-y: auto;
+    background: #ffffff;
+    border: 1px solid #e9ecef;
+    border-radius: .375rem;
+    box-shadow: 0 10px 24px rgba(31, 45, 61, .14);
+}
+
+.mention-suggestion-item {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    width: 100%;
+    padding: .65rem .85rem;
+    border: 0;
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+}
+
+.mention-suggestion-item:hover,
+.mention-suggestion-item.active {
+    background: #f8f9fe;
+}
+
+.mention-avatar {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 30px;
+    background: #da251d;
+    color: #ffffff;
+    font-size: .75rem;
+    font-weight: 700;
+}
+
+.mention-user-email {
+    display: block;
+    color: #8898aa;
+    font-size: .75rem;
+}

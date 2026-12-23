@@ -44,7 +44,14 @@
             </div>
 
             <div class="project-form-actions">
-                <a href="{{ route('project.index') }}" class="btn project-btn-secondary"><i class="fas fa-arrow-left"></i> Batal</a>
+                @php
+                    $cancelUrl = auth()->user()->canAny(['view-project', 'edit-project'])
+                        ? route('project.index')
+                        : (auth()->user()->canAny(['maintenance-project', 'edit-maintenance-project'])
+                            ? route('project.maintenance')
+                            : route('home'));
+                @endphp
+                <a href="{{ $cancelUrl }}" class="btn project-btn-secondary"><i class="fas fa-arrow-left"></i> Batal</a>
                 <button type="submit" id="project-save-button" class="btn btn-primary project-btn-primary">
                     <i class="fas fa-save project-save-icon"></i>
                     <span class="project-save-label">Simpan Project</span>

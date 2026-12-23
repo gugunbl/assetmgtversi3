@@ -4530,3 +4530,199 @@ body.global-loading-active {
     border-color: var(--app-red, #da251d);
     color: #ffffff;
 }
+
+/* ==========================================================================
+   Sidebar Redesign: Clean alignment, zero clipping, clear profile & logout
+   ========================================================================== */
+@media (min-width: 1200px) {
+    .navbar-vertical.navbar-expand-xs.app-sidenav {
+        align-items: stretch !important;
+        justify-content: flex-start !important;
+        padding: 0 !important;
+        background: linear-gradient(180deg, #ffffff 0%, #f8fafd 100%) !important;
+        border-right: 1px solid #e6ebf3 !important;
+        box-shadow: 4px 0 24px rgba(23, 43, 77, .05) !important;
+    }
+
+    .app-sidenav > .sidenav-header,
+    .app-sidenav > .app-sidenav-scroll,
+    .app-sidenav > .app-sidenav-footer {
+        width: 100% !important;
+        box-sizing: border-box !important;
+    }
+
+    .app-sidenav > .sidenav-header {
+        height: 70px !important;
+        padding: 0 14px 0 16px !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        gap: 10px !important;
+        background: #ffffff;
+        border-bottom: 1px solid #edf1f7;
+    }
+
+    .app-sidenav > .sidenav-header .navbar-brand {
+        flex: 1 1 0% !important;
+        min-width: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        font-size: .88rem !important;
+        font-weight: 700 !important;
+        letter-spacing: -.01em;
+        color: #172b4d !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+        white-space: nowrap !important;
+    }
+
+    .app-sidenav > .sidenav-header .ml-auto {
+        flex: 0 0 auto !important;
+        margin-left: 0 !important;
+    }
+
+    .app-sidenav .app-sidenav-toggle {
+        width: 36px;
+        height: 36px;
+        border: 1px solid #e6ebf3;
+        border-radius: 10px;
+        background: #f8fafc;
+        transition: background-color .16s ease, border-color .16s ease, box-shadow .16s ease;
+    }
+
+    .app-sidenav > .app-sidenav-scroll {
+        padding: 10px 0;
+    }
+
+    .g-sidenav-pinned .app-sidenav .navbar-inner,
+    .g-sidenav-show .app-sidenav .navbar-inner {
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 0 12px !important;
+        box-sizing: border-box !important;
+    }
+
+    .g-sidenav-pinned .app-sidenav .navbar-collapse,
+    .g-sidenav-show .app-sidenav .navbar-collapse {
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+
+    .g-sidenav-pinned .app-sidenav .navbar-nav,
+    .g-sidenav-show .app-sidenav .navbar-nav {
+        width: 100% !important;
+        min-width: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+
+    .g-sidenav-pinned .app-sidenav .navbar-nav > .nav-item,
+    .g-sidenav-show .app-sidenav .navbar-nav > .nav-item {
+        width: 100% !important;
+        margin: 2px 0 !important;
+    }
+
+    .g-sidenav-pinned .app-sidenav .navbar-nav > .nav-item > .nav-link,
+    .g-sidenav-show .app-sidenav .navbar-nav > .nav-item > .nav-link {
+        width: 100% !important;
+        min-height: 44px !important;
+        margin: 0 !important;
+        padding: 8px 10px !important;
+        display: flex !important;
+        align-items: center !important;
+        gap: 10px !important;
+        border-radius: 11px !important;
+        box-sizing: border-box !important;
+    }
+
+    .g-sidenav-pinned .app-sidenav .navbar-nav > .nav-item > .nav-link > i,
+    .g-sidenav-show .app-sidenav .navbar-nav > .nav-item > .nav-link > i {
+        width: 34px !important;
+        min-width: 34px !important;
+        height: 34px !important;
+        margin-right: 0 !important;
+        border-radius: 9px !important;
+        font-size: .9rem !important;
+    }
+
+    .g-sidenav-pinned .app-sidenav .navbar-nav > .nav-item > .nav-link .nav-link-text,
+    .g-sidenav-show .app-sidenav .navbar-nav > .nav-item > .nav-link .nav-link-text {
+        flex: 1 1 0% !important;
+        min-width: 0 !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+        white-space: nowrap !important;
+        font-size: .83rem !important;
+        font-weight: 600 !important;
+    }
+
+    .g-sidenav-pinned .app-sidenav .navbar-nav > .nav-item > .nav-link[data-toggle="collapse"]::after,
+    .g-sidenav-show .app-sidenav .navbar-nav > .nav-item > .nav-link[data-toggle="collapse"]::after {
+        flex: 0 0 auto !important;
+        margin-left: 4px !important;
+        margin-right: 2px !important;
+        position: static !important;
+    }
+
+    .g-sidenav-pinned .app-sidenav .navbar-nav > .nav-item > .nav-link.active,
+    .g-sidenav-show .app-sidenav .navbar-nav > .nav-item > .nav-link.active {
+        background: #fff2f1 !important;
+        border-color: rgba(218, 37, 29, .16) !important;
+        color: #b91f18 !important;
+        box-shadow: none !important;
+    }
+
+    .g-sidenav-pinned .app-sidenav > .app-sidenav-footer,
+    .g-sidenav-show .app-sidenav > .app-sidenav-footer {
+        padding: 12px !important;
+        border-top: 1px solid #edf1f7 !important;
+        background: #ffffff !important;
+        flex-direction: column !important;
+        align-items: stretch !important;
+        gap: 8px !important;
+    }
+
+    .g-sidenav-pinned .app-sidenav .app-sidenav-user-link,
+    .g-sidenav-show .app-sidenav .app-sidenav-user-link {
+        width: 100% !important;
+        box-sizing: border-box !important;
+        padding: 7px 9px !important;
+        border-radius: 11px !important;
+        background: #f8fafd;
+        border: 1px solid #edf1f7;
+    }
+
+    .g-sidenav-pinned .app-sidenav .app-sidenav-user-link:hover,
+    .g-sidenav-show .app-sidenav .app-sidenav-user-link:hover {
+        background: #f1f5fb;
+        border-color: #dce4f0;
+    }
+
+    .g-sidenav-pinned .app-sidenav .app-sidenav-logout-form,
+    .g-sidenav-show .app-sidenav .app-sidenav-logout-form {
+        width: 100% !important;
+        margin: 0 !important;
+    }
+
+    .g-sidenav-pinned .app-sidenav .app-sidenav-logout-btn,
+    .g-sidenav-show .app-sidenav .app-sidenav-logout-btn {
+        width: 100% !important;
+        height: 36px !important;
+        justify-content: center !important;
+        border-radius: 10px !important;
+    }
+
+    /* Collapsed icon-rail state */
+    body:not(.g-sidenav-pinned):not(.g-sidenav-show) .app-sidenav > .sidenav-header {
+        width: 72px !important;
+        justify-content: center !important;
+        padding: 0 !important;
+    }
+
+    body:not(.g-sidenav-pinned):not(.g-sidenav-show) .app-sidenav > .app-sidenav-footer {
+        width: 72px !important;
+        padding: 10px 8px !important;
+        align-items: center !important;
+    }
+}

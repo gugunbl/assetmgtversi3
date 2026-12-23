@@ -15,7 +15,9 @@
             <h2 id="maintenance-title">Project Maintenance</h2>
             <p>Pantau masa kontrak, progres berita acara, dan penanggung jawab project secara ringkas.</p>
         </div>
-        <a href="{{ route('project.create') }}" class="btn project-create-btn"><i class="fas fa-plus"></i> Project Baru</a>
+        @can('create-project')
+            <a href="{{ route('project.create') }}" class="btn project-create-btn"><i class="fas fa-plus"></i> Project Baru</a>
+        @endcan
     </section>
 
     <section class="maintenance-metrics" aria-label="Ringkasan maintenance">
@@ -125,7 +127,13 @@
                         <td>
                             <div class="maintenance-progress"><div class="maintenance-progress-meta"><span>Progres</span><strong>{{ $persen }}%</strong></div><div class="maintenance-progress-track"><span style="width: {{ $persen }}%"></span></div></div>
                         </td>
-                        <td class="text-right"><a href="{{ route('project.maintenance.edit', $item->id_project) }}" class="btn maintenance-edit-btn" aria-label="Edit {{ $item->nama_project }}"><i class="fas fa-pen"></i><span>Edit</span></a></td>
+                        <td class="text-right">
+                            @if(Auth::check() && Auth::user()->can('edit-maintenance-project'))
+                                <a href="{{ route('project.maintenance.edit', $item->id_project) }}" class="btn maintenance-edit-btn" aria-label="Edit {{ $item->nama_project }}"><i class="fas fa-pen"></i><span>Edit</span></a>
+                            @else
+                                <span class="text-muted small">—</span>
+                            @endif
+                        </td>
                     </tr>
                 @empty
                     <tr><td colspan="7"><div class="maintenance-empty"><i class="fas fa-inbox"></i><strong>Data tidak ditemukan</strong><p>Coba ubah atau reset filter yang digunakan.</p></div></td></tr>
@@ -148,7 +156,9 @@
                     <div class="maintenance-mobile-head"><span class="maintenance-project-mark {{ $statusClass }}"><i class="fas fa-project-diagram"></i></span><span><small>Project #{{ $projects->firstItem() + $key }}</small><strong>{{ $item->nama_project }}</strong></span><span class="maintenance-status-label {{ $statusClass }}">{{ $statusLabel }}</span></div>
                     <div class="maintenance-mobile-meta"><div><small>Nomor SPK</small><strong>{{ $item->nomor_spk ?: '—' }}</strong></div><div><small>Berakhir</small><strong>{{ $endDate->format('d M Y') }}</strong></div><div><small>BA Paid</small><strong>{{ $item->total_paid }}/{{ $item->total_ba }}</strong></div></div>
                     <div class="maintenance-progress"><div class="maintenance-progress-meta"><span>Progres maintenance</span><strong>{{ $persen }}%</strong></div><div class="maintenance-progress-track"><span style="width: {{ $persen }}%"></span></div></div>
-                    <a href="{{ route('project.maintenance.edit', $item->id_project) }}" class="btn maintenance-edit-btn"><i class="fas fa-pen"></i> Edit Project</a>
+                    @if(Auth::check() && Auth::user()->can('edit-maintenance-project'))
+                        <a href="{{ route('project.maintenance.edit', $item->id_project) }}" class="btn maintenance-edit-btn"><i class="fas fa-pen"></i> Edit Project</a>
+                    @endif
                 </article>
             @empty
                 <div class="maintenance-empty"><i class="fas fa-inbox"></i><strong>Data tidak ditemukan</strong><p>Coba ubah atau reset filter yang digunakan.</p></div>

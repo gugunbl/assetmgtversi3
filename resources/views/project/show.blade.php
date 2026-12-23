@@ -1,6 +1,6 @@
 @extends('layouts.app')
 @push('pg_btn')
-    @if(Auth::check() && Auth::user()->canEditProject($project))
+    @if(Auth::check() && Auth::user()->can('edit-project') && Auth::user()->canEditProject($project))
         <a class="btn btn-info btn-sm m-1" data-toggle="tooltip" data-placement="top" title="Edit Project details" href="{{route('project.edit',$project)}}">
             <i class="fa fa-edit" aria-hidden="true"></i> Edit project
         </a>
@@ -73,7 +73,7 @@
                         <div class="col-sm-2 text-muted">Tipe Maintenance</div>
                         <div class="col-sm-4"><strong>{{ $project->tipe_maintenance ?? '-' }}</strong></div>
                         @if(Auth::check())
-                            @php $userCanEditProject = Auth::user()->canEditProject($project); @endphp
+                            @php $userCanEditProject = Auth::user()->can('edit-project') && Auth::user()->canEditProject($project); @endphp
                             <div class="col-sm-2 text-muted">Hak Edit</div>
                             <div class="col-sm-4">
                                 <strong class="{{ $userCanEditProject ? 'text-success' : 'text-muted' }}">

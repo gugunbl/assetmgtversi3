@@ -216,7 +216,7 @@
                         </li>
                     @endcanany
 
-                    @canany(['view-project', 'create-project','maintenance-project'])
+                    @can('menu-project')
                         <li class="nav-item">
                             <a class="nav-link {{ (request()->is('project*')) ? 'active' : '' }}" href="#navbar-project"  data-toggle="collapse" role="button" aria-expanded="true" aria-controls="navbar-project">
                                 <i class="fas text-primary fa-project-diagram"></i>
@@ -224,38 +224,38 @@
                             </a>
                             <div class="collapse {{ request()->is('project*') ? 'show' : '' }}" id="navbar-project">
                                 <ul class="nav nav-sm flex-column">
-                                 @can('view-project')
+                                 @canany(['view-project', 'edit-project'])
                                     <li class="nav-item">
                                         <a href="{{route('project.index')}}" class="nav-link"><span class="sidenav-mini-icon">P </span><span class="sidenav-normal">Data Semua Project</span></a>
                                     </li>
-                                    @endcan
-                                 @can('maintenance-project')
+                                    @endcanany
+                                 @canany(['maintenance-project', 'edit-maintenance-project'])
                                     <li class="nav-item">
                                         <a href="{{route('project.maintenance')}}" class="nav-link"><span class="sidenav-mini-icon">D </span><span class="sidenav-normal">Data Maintenance</span></a>
                                     </li>
-                                    @endcan
+                                    @endcanany
                                     @can( 'create-project')
                                     <li class="nav-item">
                                         <a href="{{route('project.create')}}" class="nav-link"><span class="sidenav-mini-icon">D </span><span class="sidenav-normal">Tambah Project Baru</span></a>
                                     </li>
                                     @endcan
-                                    @can('view-project')
+                                    @canany(['view-monitoring-laporan', 'edit-monitoring-laporan'])
                                     <li class="nav-item">
                                         <a href="{{route('project.report.monitoring')}}" class="nav-link"><span class="sidenav-mini-icon">D </span><span class="sidenav-normal">Monitoring Laporan</span></a>
                                     </li>
-                                    @endcan
-                                    @can('view-project')
+                                    @endcanany
+                                    @canany(['view-monitoring-ba', 'edit-monitoring-ba'])
                                     <li class="nav-item">
                                         <a href="{{route('project.ba.monitoring')}}" class="nav-link">
                                             <span class="sidenav-mini-icon">D </span>
                                             <span class="sidenav-normal">Monitoring BA</span>
                                         </a>
                                     </li>
-                                    @endcan
+                                    @endcanany
                                 </ul>
                             </div>
                         </li>
-                    @endcanany
+                    @endcan
 
                     @canany(['view-perangkat', 'view-summary-perangkat'])
                         <li class="nav-item">

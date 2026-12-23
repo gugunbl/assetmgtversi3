@@ -34,7 +34,7 @@
             </div>
 
             <div class="project-form-actions project-form-actions--wrap">
-                <a href="{{ route('project.maintenance') }}" class="btn project-btn-secondary"><i class="fas fa-arrow-left"></i> Kembali</a>
+                <a href="{{ request()->routeIs('project.maintenance.edit') ? route('project.maintenance') : route('project.index') }}" class="btn project-btn-secondary"><i class="fas fa-arrow-left"></i> Kembali</a>
                 <div class="project-action-group">
                     <a href="{{ route('perangkat.index', ['id_project' => $project->id_project]) }}" class="btn project-btn-info"><i class="fas fa-boxes"></i> {{ $project->perangkats->count() }} Perangkat</a>
                     <button type="submit" id="project-update-button" class="btn btn-primary project-btn-primary">

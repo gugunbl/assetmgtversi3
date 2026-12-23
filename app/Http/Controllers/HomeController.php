@@ -66,10 +66,15 @@ class HomeController extends Controller
             ->where('status_maintenance', 1)
             ->count();
 
-        $totalBAMaintenanceOnProgress = DB::table('project_top_maintenance')
-            ->when($companyId, fn ($q) => $q->where('company_id', $companyId))
-            ->where('status', '!=', 'paid')
-            ->where('periode_end', '<=', Carbon::today()->format('Y-m-d'))
+        $totalBAMaintenanceOnProgress = DB::table('project_top_maintenance as ptm')
+            ->join('m_project as p', 'p.id_project', '=', 'ptm.project_id')
+            ->when($companyId, function ($q) use ($companyId) {
+                $q->where('p.company_id', $companyId)
+                    ->where('ptm.company_id', $companyId);
+            })
+            ->where('p.status_maintenance', 1)
+            ->where('ptm.status', '!=', 'paid')
+            ->where('ptm.periode_end', '<=', Carbon::today()->format('Y-m-d'))
             ->count();
 
         // DATA CHART (Stacked Column)

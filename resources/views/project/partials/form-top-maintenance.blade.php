@@ -110,6 +110,7 @@
                                 data-old-status="{{ $currentStatus }}"
                                 {{ $isPaid ? 'disabled' : '' }}>
                             <option value="planned"   {{ $currentStatus=='planned'?'selected':'' }}>Planned</option>
+                            <option value="wait_reporting" {{ $currentStatus=='wait_reporting'?'selected':'' }}>Wait Reporting</option>
                             <option value="submitted" {{ $currentStatus=='submitted'?'selected':'' }}>Submitted</option>
                             <option value="revision"  {{ $currentStatus=='revision'?'selected':'' }}>Revision</option>
                             <option value="paid"      {{ $currentStatus=='paid'?'selected':'' }}>Paid</option>
@@ -125,23 +126,27 @@
                              style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px;"></div>
                     </td>
 
-                    <td class="text-nowrap align-middle">
-                        @if($row && $row->uploaded_file)
-                            <a href="{{ route('project.ba.download', $row->id) }}"
-                               target="_blank"
-                               rel="noopener noreferrer"
-                               class="btn btn-sm btn-outline-primary"
-                               data-loading-ignore>
-                                <i class="fas fa-eye"></i> Lihat File
-                            </a>
-                        @else
-                            <a href="{{ $kelolaBaUrl }}"
-                               class="btn btn-sm btn-outline-secondary"
-                               data-loading-ignore>
-                                <i class="fas fa-folder-open"></i> Kelola Document
-                            </a>
-                        @endif
-                    </td>
+                        <td class="text-nowrap align-middle">
+                            @if($row && $row->uploaded_file)
+                                @can('monitoring-laporan-upload-laporan')
+                                    <a href="{{ route('project.ba.download', $row->id) }}"
+                                       target="_blank"
+                                       rel="noopener noreferrer"
+                                       class="btn btn-sm btn-outline-primary"
+                                       data-loading-ignore>
+                                        <i class="fas fa-eye"></i> Lihat File
+                                    </a>
+                                @endcan
+                            @else
+                                @canany(['view-monitoring-ba', 'edit-monitoring-ba'])
+                                    <a href="{{ $kelolaBaUrl }}"
+                                       class="btn btn-sm btn-outline-secondary"
+                                       data-loading-ignore>
+                                        <i class="fas fa-folder-open"></i> Kelola Document
+                                    </a>
+                                @endcanany
+                            @endif
+                        </td>
                 </tr>
             @endfor
 
