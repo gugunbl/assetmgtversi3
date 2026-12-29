@@ -77,4 +77,25 @@ class Company extends Model
 
         return trim((string) $root, '/');
     }
+
+    public function projectNextcloudStandardSubdirectories(): array
+    {
+        $settings = is_array($this->settings) ? $this->settings : [];
+        if (array_key_exists('project_nextcloud_subdirectories', $settings) && is_array($settings['project_nextcloud_subdirectories'])) {
+            return array_values(array_filter(array_map('trim', $settings['project_nextcloud_subdirectories']), function ($dir) {
+                return $dir !== '';
+            }));
+        }
+
+        $default = config('filesystems.project_report_nextcloud_standard_subdirectories', []);
+        $defaultList = is_array($default) ? $default : [];
+        $defaultList = array_merge($defaultList, [
+            trim((string) config('filesystems.project_report_nextcloud_subdirectory', '30_Preventive_Maintenance')),
+            trim((string) config('filesystems.project_report_nextcloud_document_subdirectory', '31_Document_Maintenance')),
+        ]);
+
+        return array_values(array_unique(array_filter(array_map('trim', $defaultList), function ($dir) {
+            return $dir !== '';
+        })));
+    }
 }

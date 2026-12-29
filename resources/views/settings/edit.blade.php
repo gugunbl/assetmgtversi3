@@ -54,6 +54,21 @@
                             Isi path relatif tanpa awalan URL, misalnya <code>IT PMO/Project</code>.
                         </small>
                     </div>
+                    <div class="form-group">
+                        {{ Form::label('project_nextcloud_subdirectories', 'Subfolder Standar Project Nextcloud', ['class' => 'form-control-label']) }}
+                        {{ Form::textarea('project_nextcloud_subdirectories', $projectNextcloudSubdirectoriesText ?? '', [
+                            'class' => 'form-control'.($errors->has('project_nextcloud_subdirectories') ? ' is-invalid' : ''),
+                            'rows' => 8,
+                            'placeholder' => "01. DOKUMEN AWAL\n02. KOM\n...",
+                        ]) }}
+                        @error('project_nextcloud_subdirectories')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                        <small class="form-text text-muted">
+                            Daftar subfolder tambahan yang otomatis dibuat di dalam folder project untuk company <strong>{{ $currentCompany->name }}</strong> (satu nama folder per baris).
+                            Kosongkan untuk kembali menggunakan daftar default global.
+                        </small>
+                    </div>
                     <div class="text-right">
                         {!! Form::submit('Update Settings', ['class'=> 'btn btn-primary']) !!}
                     </div>

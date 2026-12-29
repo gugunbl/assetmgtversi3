@@ -157,9 +157,29 @@ class Project extends Model
             return trim((string) $integration->browser_url);
         }
 
-        return $this->getAttribute('nextcloud_integration_id') !== null
-            ? ''
-            : trim((string) config('filesystems.project_report_nextcloud_browser_url', ''));
+        if ($this->getAttribute('nextcloud_integration_id') !== null) {
+            return '';
+        }
+
+        $company = $this->relationLoaded('company')
+            ? $this->getRelation('company')
+            : $this->company;
+
+        if ($company) {
+            $companyIntegration = $company->relationLoaded('currentNextcloudIntegration')
+                ? $company->getRelation('currentNextcloudIntegration')
+                : $company->currentNextcloudIntegration;
+
+            if ($companyIntegration) {
+                return trim((string) $companyIntegration->browser_url);
+            }
+
+            if ($company->getAttribute('current_nextcloud_integration_id') !== null) {
+                return '';
+            }
+        }
+
+        return trim((string) config('filesystems.project_report_nextcloud_browser_url', ''));
     }
 
     public function getLinkDokumenUrlAttribute()

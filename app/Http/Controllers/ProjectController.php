@@ -630,6 +630,19 @@ public function update(Request $request, Project $project)
                 $nextcloud->ensureProjectFolders($project, $currentFolder);
                 $nextcloudFolderUpdatedAt = $nextcloudFolderUpdatedAt ?: now();
             } else {
+                if (
+                    !$project->nextcloud_folder_created
+                    && $project->getAttribute('nextcloud_integration_id') === null
+                    && $project->company
+                    && $project->company->current_nextcloud_integration_id !== null
+                ) {
+                    if ($project->getAttribute('nextcloud_root') === null) {
+                        $project->nextcloud_root = $project->company->projectNextcloudRoot();
+                    }
+                    $project->nextcloud_integration_id = $project->company->current_nextcloud_integration_id;
+                    $project->setRelation('nextcloudIntegration', $project->company->currentNextcloudIntegration);
+                }
+
                 if ($nextcloud->projectFolderExists($project, $targetFolder)) {
                     return back()
                         ->withInput()
@@ -658,7 +671,7 @@ public function update(Request $request, Project $project)
         /* ===============================
          * 1️⃣ UPDATE PROJECT INFO
          * =============================== */
-        $project->update([
+        $updatePayload = [
             'nama_project'                  => $request->nama_project,
             'nomor_spk'                     => $request->nomor_spk,
             'tanggal_spk'                   => $request->tanggal_spk,
@@ -681,7 +694,24 @@ public function update(Request $request, Project $project)
             'top_maintenance_signer_total'  => $request->top_maintenance_signer_total ?? 0,
             'top_maintenance_notes'         => $request->top_maintenance_notes ?? null,
             'project_report_period_type'    => $reportPeriodType,
-        ]);
+        ];
+
+        if (config('filesystems.project_report_disk') === 'nextcloud') {
+            $company = $project->company;
+            if ($project->getAttribute('nextcloud_root') !== null) {
+                $updatePayload['nextcloud_root'] = $project->getAttribute('nextcloud_root');
+            } elseif ($company) {
+                $updatePayload['nextcloud_root'] = $company->projectNextcloudRoot();
+            }
+
+            if ($project->getAttribute('nextcloud_integration_id') !== null) {
+                $updatePayload['nextcloud_integration_id'] = $project->getAttribute('nextcloud_integration_id');
+            } elseif ($company && $company->current_nextcloud_integration_id !== null) {
+                $updatePayload['nextcloud_integration_id'] = $company->current_nextcloud_integration_id;
+            }
+        }
+
+        $project->update($updatePayload);
 
         // Sync team supports (many-to-many)
         $project->teamSupports()->sync($request->team_support ?? []);

@@ -32,12 +32,16 @@ class SettingController extends Controller
         $projectNextcloudRoot = $currentCompany
             ? $currentCompany->projectNextcloudRoot()
             : trim((string) config('filesystems.project_report_nextcloud_root', ''), '/');
+        $projectNextcloudSubdirectoriesText = $currentCompany
+            ? implode("\n", $currentCompany->projectNextcloudStandardSubdirectories())
+            : implode("\n", (array) config('filesystems.project_report_nextcloud_standard_subdirectories', []));
 
         return view('settings.edit', compact(
             'roles',
             'title',
             'currentCompany',
             'projectNextcloudRoot',
+            'projectNextcloudSubdirectoriesText',
             'nextcloudIntegration'
         ));
     }
@@ -78,6 +82,21 @@ class SettingController extends Controller
                 function ($attribute, $value, $fail) {
                     if (!Project::isValidNextcloudRoot($value)) {
                         $fail('Folder induk Nextcloud harus berupa path relatif dan tidak boleh mengandung segmen yang tidak valid.');
+                    }
+                },
+            ],
+            'project_nextcloud_subdirectories' => [
+                'nullable',
+                'string',
+                'max:10000',
+                function ($attribute, $value, $fail) {
+                    $lines = preg_split('/\r\n|\r|\n/', (string) $value);
+                    foreach ($lines as $line) {
+                        $dir = trim($line);
+                        if ($dir !== '' && !Project::isValidNextcloudFolderName($dir)) {
+                            $fail('Nama subfolder "' . $dir . '" tidak valid (tidak boleh mengandung / atau \\).');
+                            return;
+                        }
                     }
                 },
             ],
@@ -168,6 +187,17 @@ class SettingController extends Controller
                     unset($companySettings['project_nextcloud_root']);
                 } else {
                     $companySettings['project_nextcloud_root'] = $projectNextcloudRoot;
+                }
+            }
+            if ($request->has('project_nextcloud_subdirectories')) {
+                $lines = preg_split('/\r\n|\r|\n/', (string) ($validated['project_nextcloud_subdirectories'] ?? ''));
+                $subdirectories = array_values(array_unique(array_filter(array_map('trim', $lines), function ($dir) {
+                    return $dir !== '';
+                })));
+                if (empty($subdirectories)) {
+                    unset($companySettings['project_nextcloud_subdirectories']);
+                } else {
+                    $companySettings['project_nextcloud_subdirectories'] = $subdirectories;
                 }
             }
 

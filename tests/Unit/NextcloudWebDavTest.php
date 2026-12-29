@@ -142,6 +142,67 @@ class NextcloudWebDavTest extends TestCase
         $service->fileMetadata('Company B/Project/file.pdf', $project);
     }
 
+    public function test_project_without_integration_snapshot_uses_company_current_integration()
+    {
+        $this->configureNextcloud();
+        $integration = new CompanyNextcloudIntegration([
+            'company_id' => 12,
+            'webdav_url' => 'https://portal.smasolusi.co.id/remote.php/dav/files',
+            'browser_url' => 'https://portal.smasolusi.co.id/index.php/apps/files',
+            'username' => 'hendra',
+            'password' => 'smas-app-password',
+        ]);
+        $company = new Company([
+            'current_nextcloud_integration_id' => 25,
+            'settings' => ['project_nextcloud_root' => 'PMO'],
+        ]);
+        $company->id = 12;
+        $company->setRelation('currentNextcloudIntegration', $integration);
+
+        $project = new Project();
+        $project->company_id = 12;
+        $project->link_dokumen = '2026_Project_SMAS';
+        $project->setRelation('company', $company);
+
+        $history = [];
+        $service = new NextcloudWebDav($this->client([new Response(404)], $history));
+
+        $this->assertFalse($service->projectFolderExists($project));
+        $this->assertSame(
+            'https://portal.smasolusi.co.id/remote.php/dav/files/hendra/PMO/2026_Project_SMAS',
+            (string) $history[0]['request']->getUri()
+        );
+        $this->assertSame(
+            'Basic ' . base64_encode('hendra:smas-app-password'),
+            $history[0]['request']->getHeaderLine('Authorization')
+        );
+    }
+
+    public function test_project_browser_url_falls_back_to_company_current_integration_when_no_snapshot_exists()
+    {
+        $this->configureNextcloud();
+        $integration = new CompanyNextcloudIntegration([
+            'company_id' => 12,
+            'browser_url' => 'https://portal.smasolusi.co.id/index.php/apps/files',
+        ]);
+        $company = new Company([
+            'current_nextcloud_integration_id' => 25,
+            'settings' => ['project_nextcloud_root' => 'PMO'],
+        ]);
+        $company->id = 12;
+        $company->setRelation('currentNextcloudIntegration', $integration);
+
+        $project = new Project();
+        $project->company_id = 12;
+        $project->link_dokumen = '2026_Project_SMAS';
+        $project->setRelation('company', $company);
+
+        $this->assertSame(
+            'https://portal.smasolusi.co.id/index.php/apps/files/?dir=%2FPMO%2F2026_Project_SMAS',
+            $project->link_dokumen_url
+        );
+    }
+
     public function test_upload_filename_uses_upload_date_project_report_number_and_period()
     {
         $this->configureNextcloud();

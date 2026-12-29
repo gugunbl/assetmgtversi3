@@ -86,15 +86,24 @@ class NextcloudWebDav
      */
     public function ensureProjectFolders(Project $project, $projectFolder = null)
     {
-        $standardSubdirectories = config('filesystems.project_report_nextcloud_standard_subdirectories', []);
-        if (!is_array($standardSubdirectories)) {
-            throw new NextcloudWebDavException('Konfigurasi struktur folder standard Nextcloud harus berupa daftar folder.');
+        $company = $project->relationLoaded('company')
+            ? $project->getRelation('company')
+            : $project->company;
+
+        if ($company) {
+            $subdirectories = $company->projectNextcloudStandardSubdirectories();
+        } else {
+            $standardSubdirectories = config('filesystems.project_report_nextcloud_standard_subdirectories', []);
+            if (!is_array($standardSubdirectories)) {
+                throw new NextcloudWebDavException('Konfigurasi struktur folder standard Nextcloud harus berupa daftar folder.');
+            }
+
+            $subdirectories = array_map('trim', array_merge($standardSubdirectories, [
+                trim((string) config('filesystems.project_report_nextcloud_subdirectory', '30_Preventive_Maintenance')),
+                trim((string) config('filesystems.project_report_nextcloud_document_subdirectory', '31_Document_Maintenance')),
+            ]));
         }
 
-        $subdirectories = array_map('trim', array_merge($standardSubdirectories, [
-            trim((string) config('filesystems.project_report_nextcloud_subdirectory', '30_Preventive_Maintenance')),
-            trim((string) config('filesystems.project_report_nextcloud_document_subdirectory', '31_Document_Maintenance')),
-        ]));
         $subdirectories = array_values(array_unique(array_filter($subdirectories, function ($directory) {
             return $directory !== '';
         })));
@@ -235,7 +244,22 @@ class NextcloudWebDav
 
         // HTTP 405 can occur when another request created the same folder
         // between PROPFIND and MKCOL, so it is safe to treat it as existing.
-        $this->request('MKCOL', $remotePath, [], [201, 405], $project);
+        // HTTP 409 occurs when a parent collection does not exist yet; create
+        // missing parent segments recursively and retry.
+        $mkcolResponse = $this->request('MKCOL', $remotePath, [], [201, 405, 409], $project);
+        if ($mkcolResponse->getStatusCode() === 409) {
+            $parentPos = strrpos(trim($remotePath, '/'), '/');
+            if ($parentPos === false) {
+                throw new NextcloudWebDavException(
+                    'Nextcloud menolak permintaan WebDAV (HTTP 409). Folder tujuan Nextcloud tidak ditemukan. Periksa folder induk, nama folder project, dan subfolder.',
+                    409
+                );
+            }
+
+            $parentPath = substr(trim($remotePath, '/'), 0, $parentPos);
+            $this->ensureDirectory($parentPath, $project);
+            $this->request('MKCOL', $remotePath, [], [201, 405], $project);
+        }
     }
 
     private function rootSegments($root)
@@ -311,6 +335,24 @@ class NextcloudWebDav
 
         if ($project->getAttribute('nextcloud_integration_id') !== null && !$integration) {
             throw new NextcloudWebDavException('Profil koneksi Nextcloud untuk project ini tidak ditemukan.');
+        }
+
+        if ($project->getAttribute('nextcloud_integration_id') === null && !$integration) {
+            $company = $project->relationLoaded('company')
+                ? $project->getRelation('company')
+                : $project->company;
+
+            if ($company) {
+                $companyIntegration = $company->relationLoaded('currentNextcloudIntegration')
+                    ? $company->getRelation('currentNextcloudIntegration')
+                    : $company->currentNextcloudIntegration;
+
+                if ($company->getAttribute('current_nextcloud_integration_id') !== null && !$companyIntegration) {
+                    throw new NextcloudWebDavException('Profil koneksi Nextcloud aktif untuk company tidak ditemukan.');
+                }
+
+                $integration = $companyIntegration;
+            }
         }
 
         if (
