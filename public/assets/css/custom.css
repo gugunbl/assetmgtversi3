@@ -292,6 +292,10 @@ a:hover,
     padding-bottom: 3rem;
 }
 
+body.modal-open .app-content {
+    z-index: auto;
+}
+
 .app-content > .alert,
 .app-content > .row > [class*="col-"] > .card,
 .app-panel {

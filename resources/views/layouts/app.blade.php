@@ -141,6 +141,7 @@
     @endauth
 </div>
 
+@stack('modals')
 @include('includes.loading-overlay')
 
 <script src="{{ asset('assets/vendor/jquery/dist/jquery.min.js') }}"></script>

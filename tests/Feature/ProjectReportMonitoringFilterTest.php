@@ -25,6 +25,7 @@ class ProjectReportMonitoringFilterTest extends TestCase
             $table->string('customer')->nullable();
             $table->string('nama_project');
             $table->string('nomor_spk')->nullable();
+            $table->tinyInteger('status_maintenance')->nullable();
         });
 
         Schema::create('project_reports', function (Blueprint $table) {
@@ -94,9 +95,9 @@ class ProjectReportMonitoringFilterTest extends TestCase
         });
 
         DB::table('m_project')->insert([
-            ['id_project' => 1, 'customer' => 'Customer A', 'nama_project' => 'Alpha', 'nomor_spk' => 'SPK-1'],
-            ['id_project' => 2, 'customer' => 'Customer A', 'nama_project' => 'Beta', 'nomor_spk' => 'SPK-2'],
-            ['id_project' => 3, 'customer' => 'Customer B', 'nama_project' => 'Gamma', 'nomor_spk' => 'SPK-3'],
+            ['id_project' => 1, 'customer' => 'Customer A', 'nama_project' => 'Alpha', 'nomor_spk' => 'SPK-1', 'status_maintenance' => 1],
+            ['id_project' => 2, 'customer' => 'Customer A', 'nama_project' => 'Beta', 'nomor_spk' => 'SPK-2', 'status_maintenance' => 1],
+            ['id_project' => 3, 'customer' => 'Customer B', 'nama_project' => 'Gamma', 'nomor_spk' => 'SPK-3', 'status_maintenance' => 1],
         ]);
 
         DB::table('project_reports')->insert([
@@ -115,20 +116,21 @@ class ProjectReportMonitoringFilterTest extends TestCase
 
         $viewData = app(ProjectController::class)->reportMonitoring($request)->getData();
 
-        $this->assertSame([12], $viewData['reports']->getCollection()->pluck('id')->all());
+        $this->assertSame([12], $viewData['reports']->pluck('id')->all());
         $this->assertSame(['Customer A', 'Customer B'], $viewData['customerOptions']->all());
         $this->assertSame([1, 2], $viewData['projectOptions']->pluck('id_project')->all());
         $this->assertSame(2, $viewData['selectedProjectId']);
     }
 
-    public function test_project_options_are_loaded_only_after_a_customer_is_selected(): void
+    public function test_project_options_are_loaded_without_requiring_a_customer(): void
     {
         $viewData = app(ProjectController::class)
             ->reportMonitoring(Request::create('/project/report-monitoring', 'GET'))
             ->getData();
 
-        $this->assertTrue($viewData['projectOptions']->isEmpty());
-        $this->assertSame(3, $viewData['reports']->total());
+        $this->assertSame([1, 2, 3], $viewData['projectOptions']->pluck('id_project')->all());
+        $this->assertSame(1, $viewData['selectedProjectId']);
+        $this->assertSame([11], $viewData['reports']->pluck('id')->all());
     }
 
     public function test_action_tab_only_shows_unsigned_reports_without_an_uploaded_file(): void
@@ -138,8 +140,39 @@ class ProjectReportMonitoringFilterTest extends TestCase
             ->getData();
 
         $this->assertSame('action', $viewData['activeTab']);
-        $this->assertSame([11], $viewData['reports']->getCollection()->pluck('id')->all());
+        $this->assertSame([11], $viewData['reports']->pluck('id')->all());
         $this->assertSame(3, $viewData['allReportsCount']);
         $this->assertSame(1, $viewData['actionReportsCount']);
+    }
+
+    public function test_project_scope_filters_active_maintenance_projects_and_keeps_pager_order(): void
+    {
+        DB::table('m_project')->where('id_project', 3)->update(['status_maintenance' => 0]);
+        DB::table('m_project')->insert([
+            'id_project' => 4,
+            'customer' => 'Customer B',
+            'nama_project' => 'Zeta',
+            'nomor_spk' => 'SPK-4',
+            'status_maintenance' => 1,
+        ]);
+
+        $active = app(ProjectController::class)
+            ->reportMonitoring(Request::create('/project/report-monitoring', 'GET', ['scope' => 'active']))
+            ->getData();
+
+        $this->assertSame([1, 2, 4], $active['projectOptions']->pluck('id_project')->all());
+        $this->assertSame(3, $active['activeProjectCount']);
+        $this->assertSame(4, $active['allProjectCount']);
+        $this->assertSame(3, $active['projectTotal']);
+        $this->assertSame(1, $active['selectedProjectNumber']);
+        $this->assertNull($active['previousProjectId']);
+        $this->assertSame(2, $active['nextProjectId']);
+
+        $all = app(ProjectController::class)
+            ->reportMonitoring(Request::create('/project/report-monitoring', 'GET', ['scope' => 'all']))
+            ->getData();
+
+        $this->assertSame([1, 2, 3, 4], $all['projectOptions']->pluck('id_project')->all());
+        $this->assertSame(4, $all['allProjectCount']);
     }
 }

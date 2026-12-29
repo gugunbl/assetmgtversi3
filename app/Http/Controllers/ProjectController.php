@@ -892,105 +892,136 @@ public function update(Request $request, Project $project)
             'customer' => 'nullable|string|max:255',
             'project' => 'nullable|integer|min:1',
             'tab' => 'nullable|in:all,action',
+            'scope' => 'nullable|in:active,all',
         ]);
 
         $activeTab = $request->query('tab', 'all');
+        $projectScope = $request->query('scope') === 'active' ? 'active' : 'all';
         $selectedCustomer = trim((string) $request->query('customer', ''));
         $selectedCustomer = $selectedCustomer !== '' ? $selectedCustomer : null;
-        $selectedProjectId = $selectedCustomer !== null && $request->filled('project')
+        $requestedProjectId = $request->filled('project')
             ? (int) $request->query('project')
             : null;
 
-        $query = ProjectReport::with(['project.comments.user', 'project.teamSupports', 'comments.user', 'notifications', 'teamFiles.teamSupport'])
-            ->whereHas('project');
+        $reportFilter = function ($query) use ($activeTab) {
+            if ($activeTab === 'action') {
+                $query->where('status', '<>', 'signoff')
+                    ->where(function ($reportQuery) {
+                        $reportQuery->whereNull('uploaded_file')
+                            ->orWhere('uploaded_file', '');
+                    });
+            }
 
-        if ($selectedCustomer !== null) {
-            $query->whereHas('project', function ($projectQuery) use ($selectedCustomer) {
-                $projectQuery->where('customer', $selectedCustomer);
+            return $query;
+        };
+
+        $baseProjectsQuery = Project::query()
+            ->when($selectedCustomer !== null, function ($query) use ($selectedCustomer) {
+                $query->where('customer', $selectedCustomer);
             });
+
+        $activeProjectCount = (clone $baseProjectsQuery)
+            ->where('status_maintenance', 1)
+            ->count();
+        $allProjectCount = (clone $baseProjectsQuery)->count();
+
+        $projectOptions = (clone $baseProjectsQuery)
+            ->when($projectScope === 'active', function ($query) {
+                $query->where('status_maintenance', 1);
+            })
+            ->orderBy('nama_project')
+            ->get(['id_project', 'nama_project', 'customer', 'nomor_spk', 'status_maintenance']);
+
+        $projectTotal = $projectOptions->count();
+        $selectedProject = null;
+
+        if ($requestedProjectId !== null) {
+            $selectedProject = $projectOptions->firstWhere('id_project', $requestedProjectId);
+        }
+        if (!$selectedProject) {
+            $selectedProject = $projectOptions->first();
         }
 
-        if ($selectedProjectId !== null) {
-            $query->where('project_id', $selectedProjectId);
+        $selectedProjectId = $selectedProject ? $selectedProject->id_project : null;
+        $selectedProjectIndex = 0;
+        if ($selectedProject) {
+            $foundIndex = $projectOptions->search(function ($project) use ($selectedProjectId) {
+                return (int) $project->id_project === (int) $selectedProjectId;
+            });
+            $selectedProjectIndex = $foundIndex === false ? 0 : $foundIndex;
         }
 
-        $allReportsCount = (clone $query)->count();
-        $actionReportsCount = (clone $query)
+        $previousProjectId = $selectedProject && $selectedProjectIndex > 0
+            ? $projectOptions[$selectedProjectIndex - 1]->id_project
+            : null;
+        $nextProjectId = $selectedProject && $selectedProjectIndex < $projectTotal - 1
+            ? $projectOptions[$selectedProjectIndex + 1]->id_project
+            : null;
+
+        $reports = collect();
+        if ($selectedProjectId) {
+            $selectedProject = Project::with([
+                'comments.user',
+                'teamSupports',
+                'reports' => function ($query) use ($reportFilter) {
+                    $reportFilter($query);
+                    $query->with(['comments.user', 'teamFiles.teamSupport', 'notifications'])
+                        ->orderByRaw('period_end IS NULL')
+                        ->orderBy('period_end')
+                        ->orderBy('report_ke');
+                },
+            ])->find($selectedProjectId);
+
+            $reports = $selectedProject ? $selectedProject->reports : collect();
+        }
+
+        $reportCountBase = ProjectReport::query()
+            ->whereHas('project', function ($query) use ($selectedCustomer, $projectScope) {
+                $query->when($selectedCustomer !== null, function ($projectQuery) use ($selectedCustomer) {
+                    $projectQuery->where('customer', $selectedCustomer);
+                });
+
+                if ($projectScope === 'active') {
+                    $query->where('status_maintenance', 1);
+                }
+            });
+
+        $allReportsCount = (clone $reportCountBase)->count();
+        $actionReportsCount = (clone $reportCountBase)
             ->where('status', '<>', 'signoff')
-            ->where(function ($reportQuery) {
-                $reportQuery->whereNull('uploaded_file')
+            ->where(function ($query) {
+                $query->whereNull('uploaded_file')
                     ->orWhere('uploaded_file', '');
             })
             ->count();
 
-        if ($activeTab === 'action') {
-            $query->where('status', '<>', 'signoff')
-                ->where(function ($reportQuery) {
-                    $reportQuery->whereNull('uploaded_file')
-                        ->orWhere('uploaded_file', '');
-                });
-        }
-
-        $mainQuery = clone $query;
-        $mainQuery->join('m_project', 'project_reports.project_id', '=', 'm_project.id_project')
-            ->select('project_reports.*');
-
-        if ($activeTab === 'action') {
-            $mainQuery->selectRaw("(SELECT MIN(pr2.period_end) FROM project_reports as pr2 WHERE pr2.project_id = project_reports.project_id AND pr2.status <> 'signoff' AND (pr2.uploaded_file IS NULL OR pr2.uploaded_file = '')) as min_period_end");
-        } else {
-            $mainQuery->selectRaw('(SELECT MIN(period_end) FROM project_reports as pr2 WHERE pr2.project_id = project_reports.project_id) as min_period_end');
-        }
-
-        $mainQuery
-            ->orderByRaw('min_period_end IS NULL')
-            ->orderBy('min_period_end', 'asc')
-            ->orderBy('m_project.nama_project', 'asc')
-            ->orderByRaw('project_reports.period_end IS NULL')
-            ->orderBy('project_reports.period_end', 'asc');
-
-        $queryForOffset = clone $mainQuery;
-
-        $reports = $mainQuery->paginate(15)->appends($request->query());
-
-        $offset = ($reports->currentPage() - 1) * $reports->perPage();
-        $startProjectCounter = 0;
-        if ($offset > 0) {
-            $prevReports = $queryForOffset->limit($offset)->pluck('project_reports.project_id');
-            $startProjectCounter = collect($prevReports)->unique()->count();
-            if ($reports->count() > 0 && collect($prevReports)->last() == $reports->first()->project_id) {
-                $startProjectCounter--;
-            }
-        }
-
         $customerOptions = Project::query()
-            ->whereHas('reports')
             ->whereNotNull('customer')
             ->where('customer', '<>', '')
             ->distinct()
             ->orderBy('customer')
             ->pluck('customer');
 
-        $projectOptions = collect();
-        if ($selectedCustomer !== null) {
-            $projectOptions = Project::query()
-                ->whereHas('reports')
-                ->where('customer', $selectedCustomer)
-                ->orderBy('nama_project')
-                ->get(['id_project', 'nama_project']);
-        }
-
+        $selectedProjectNumber = $selectedProject ? $selectedProjectIndex + 1 : 0;
         $title = 'Monitoring Laporan';
         $mentionUsers = app(MentionService::class)
             ->users(app(CompanyContext::class)->getActiveCompanyId());
         return view('project.monitoring-laporan', compact(
             'reports',
             'title',
-            'startProjectCounter',
             'customerOptions',
             'projectOptions',
+            'projectTotal',
+            'selectedProject',
             'selectedCustomer',
             'selectedProjectId',
+            'selectedProjectNumber',
+            'previousProjectId',
+            'nextProjectId',
             'activeTab',
+            'projectScope',
+            'activeProjectCount',
+            'allProjectCount',
             'allReportsCount',
             'actionReportsCount',
             'mentionUsers'
