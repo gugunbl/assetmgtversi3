@@ -295,7 +295,7 @@
     <div class="modal-dialog modal-dialog-centered" role="document">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title" id="modalImportLabel">Upload Screenshot / Foto Daily Report</h5>
+                <h5 class="modal-title" id="modalImportLabel">Import Daily Report dengan AI</h5>
                 <button type="button" class="close" data-dismiss="modal" aria-label="Close">
                     <span aria-hidden="true">&times;</span>
                 </button>
@@ -303,16 +303,46 @@
             <form id="formAIImport" action="{{ route('dashboard.utilisasi.import') }}" method="POST" enctype="multipart/form-data" data-loading-ignore>
                 @csrf
                 <div class="modal-body">
-                    <div class="form-group">
-                        <label class="form-control-label font-weight-bold">File Gambar</label>
-                        <input type="file" name="file" class="form-control" required accept="image/png, image/jpeg, image/jpg">
-                        <small class="text-muted d-block mt-1">
-                            Upload screenshot atau foto template laporan harian. Sistem akan memproses gambar menggunakan Gemini AI dan mengekstrak semua tanggal &amp; aktivitas secara otomatis.
-                        </small>
+                    <div class="form-group mb-3">
+                        <label class="form-control-label font-weight-bold d-block">Metode Input</label>
+                        <div class="btn-group btn-group-toggle w-100" data-toggle="buttons">
+                            <label class="btn btn-outline-primary active" style="flex: 1;">
+                                <input type="radio" name="input_type" id="ai_mode_image" value="image" checked>
+                                <i class="fas fa-image mr-1"></i> Upload Gambar
+                            </label>
+                            <label class="btn btn-outline-primary" style="flex: 1;">
+                                <input type="radio" name="input_type" id="ai_mode_text" value="text">
+                                <i class="fas fa-align-left mr-1"></i> Input Teks
+                            </label>
+                        </div>
                     </div>
-                    <div class="alert alert-info py-2 px-3 mb-0" style="font-size: 0.8rem;">
-                        <i class="fas fa-info-circle mr-1"></i>
-                        <strong>Format yang didukung:</strong> Screenshot template laporan (tabel dengan kolom Tanggal, Aktivitas, Waktu, Durasi) <em>atau</em> screenshot chat/WhatsApp dengan rentang waktu (08:00 - 09:00).
+
+                    <div id="panel_ai_image">
+                        <div class="form-group">
+                            <label class="form-control-label font-weight-bold">File Gambar</label>
+                            <input type="file" name="file" id="ai_file_input" class="form-control" required accept="image/png, image/jpeg, image/jpg">
+                            <small class="text-muted d-block mt-1">
+                                Upload screenshot atau foto template laporan harian. Sistem akan memproses gambar menggunakan Gemini AI dan mengekstrak semua tanggal &amp; aktivitas secara otomatis.
+                            </small>
+                        </div>
+                        <div class="alert alert-info py-2 px-3 mb-0" style="font-size: 0.8rem;">
+                            <i class="fas fa-info-circle mr-1"></i>
+                            <strong>Format yang didukung:</strong> Screenshot template laporan (tabel dengan kolom Tanggal, Aktivitas, Waktu, Durasi) <em>atau</em> screenshot chat/WhatsApp dengan rentang waktu (08:00 - 09:00).
+                        </div>
+                    </div>
+
+                    <div id="panel_ai_text" style="display: none;">
+                        <div class="form-group">
+                            <label class="form-control-label font-weight-bold">Teks Daily Task Report</label>
+                            <textarea name="report_text" id="ai_report_text" class="form-control" rows="10" placeholder="Tempel (paste) teks Daily Task Report dari WhatsApp / Teams di sini..."></textarea>
+                            <small class="text-muted d-block mt-1">
+                                Tempel satu atau beberapa laporan sekaligus (misalnya dari chat WhatsApp/Teams). Gemini AI akan mengekstrak nama karyawan, tanggal, jam kerja, dan aktivitas secara otomatis.
+                            </small>
+                        </div>
+                        <div class="alert alert-info py-2 px-3 mb-0" style="font-size: 0.8rem;">
+                            <i class="fas fa-info-circle mr-1"></i>
+                            <strong>Tips:</strong> Pastikan teks mencakup nama karyawan, tanggal laporan, dan rentang waktu aktivitas (contoh: <code>10:12 - 11:04</code> atau <code>11.07–11.46</code>).
+                        </div>
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -548,10 +578,32 @@ $(document).ready(function() {
     // Initialize tooltips for truncated descriptions
     $('[data-toggle="tooltip"]').tooltip();
 
+    // Toggle AI Input Mode (Image vs Text)
+    $('input[name="input_type"]').on('change', function() {
+        var mode = $(this).val();
+        if (mode === 'text') {
+            $('#panel_ai_image').hide();
+            $('#panel_ai_text').show();
+            $('#ai_file_input').prop('required', false);
+            $('#ai_report_text').prop('required', true);
+        } else {
+            $('#panel_ai_text').hide();
+            $('#panel_ai_image').show();
+            $('#ai_report_text').prop('required', false);
+            $('#ai_file_input').prop('required', true);
+        }
+    });
+
     // AI Processing Loading Overlay
     $('#formAIImport').on('submit', function(e) {
-        var fileInput = $(this).find('input[name="file"]');
-        if (!fileInput.val()) return false;
+        var mode = $('input[name="input_type"]:checked').val() || 'image';
+        if (mode === 'text') {
+            if (!$.trim($('#ai_report_text').val())) return false;
+            $('#aiLoadingOverlay p:first').text('Sedang menganalisis teks laporan dan mengekstrak data...');
+        } else {
+            if (!$('#ai_file_input').val()) return false;
+            $('#aiLoadingOverlay p:first').text('Sedang menganalisis gambar dan mengekstrak data...');
+        }
 
         // Disable button & show spinner inside it
         var btn = $('#btnProsesAI');

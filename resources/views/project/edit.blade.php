@@ -16,11 +16,12 @@
 
     <div class="card project-form-shell">
         <div class="card-header project-tabs-header">
-            <ul class="nav nav-pills project-step-tabs project-step-tabs--four" role="tablist">
+            <ul class="nav nav-pills project-step-tabs project-step-tabs--five" role="tablist">
                 <li class="nav-item"><a class="nav-link active" data-toggle="tab" href="#info" role="tab" aria-selected="true"><span class="project-step-number">01</span><span><strong>Informasi</strong><small>Data utama project</small></span></a></li>
                 <li class="nav-item"><a class="nav-link" data-toggle="tab" href="#top-implementasi" role="tab" aria-selected="false"><span class="project-step-number">02</span><span><strong>TOP Implementasi</strong><small>Termin implementasi</small></span></a></li>
                 <li class="nav-item"><a class="nav-link" data-toggle="tab" href="#top-maintenance" role="tab" aria-selected="false"><span class="project-step-number">03</span><span><strong>TOP Maintenance</strong><small>Termin maintenance</small></span></a></li>
                 <li class="nav-item"><a class="nav-link" data-toggle="tab" href="#laporan-project" role="tab" aria-selected="false"><span class="project-step-number">04</span><span><strong>Laporan</strong><small>Dokumen bulanan</small></span></a></li>
+                <li class="nav-item"><a class="nav-link" data-toggle="tab" href="#timeline-gantt" role="tab" aria-selected="false"><span class="project-step-number">05</span><span><strong>Timeline</strong><small>Gantt chart jadwal</small></span></a></li>
             </ul>
         </div>
 
@@ -31,6 +32,7 @@
                 <div class="tab-pane fade" id="top-implementasi" role="tabpanel">@include('project.partials.form-top-implementasi')</div>
                 <div class="tab-pane fade" id="top-maintenance" role="tabpanel">@include('project.partials.form-top-maintenance')</div>
                 <div class="tab-pane fade" id="laporan-project" role="tabpanel">@include('project.partials.form-laporan-project')</div>
+                <div class="tab-pane fade" id="timeline-gantt" role="tabpanel">@include('project.partials.timeline-gantt')</div>
             </div>
 
             <div class="project-form-actions project-form-actions--wrap">

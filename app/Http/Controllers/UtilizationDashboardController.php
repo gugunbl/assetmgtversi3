@@ -214,21 +214,37 @@ class UtilizationDashboardController extends Controller
 
     public function import(Request $request)
     {
-        $request->validate([
-            'file' => 'required|image|mimes:jpeg,png,jpg|max:5120',
-        ]);
+        $inputType = $request->input('input_type', 'image');
 
-        if (!$request->hasFile('file')) {
-            return redirect()->back()->with('error', 'Gagal mengunggah file.');
+        if ($inputType === 'text') {
+            $request->validate([
+                'input_type' => 'required|in:image,text',
+                'report_text' => 'required|string|min:20|max:50000',
+            ]);
+
+            $filename = 'task_reports/text_' . now()->format('YmdHis') . '_' . uniqid() . '.txt';
+            Storage::disk('public')->put($filename, trim((string) $request->input('report_text')));
+            $path = $filename;
+        } else {
+            $request->validate([
+                'file' => 'required|image|mimes:jpeg,png,jpg|max:5120',
+            ]);
+
+            if (!$request->hasFile('file')) {
+                return redirect()->back()->with('error', 'Gagal mengunggah file.');
+            }
+
+            $file = $request->file('file');
+            $path = $file->store('task_reports', 'public');
         }
 
-        $file     = $request->file('file');
-        $path = $file->store('task_reports', 'public');
         $importId = DB::table('daily_task_report_imports')->insertGetId([
             'user_id' => auth()->id(),
             'file_path' => $path,
             'status' => 'queued',
-            'message' => 'Upload diterima dan menunggu worker.',
+            'message' => $inputType === 'text'
+                ? 'Teks laporan diterima dan menunggu worker.'
+                : 'Upload diterima dan menunggu worker.',
             'created_at' => now(),
             'updated_at' => now(),
         ]);

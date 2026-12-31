@@ -24,6 +24,44 @@ class GeminiVisionService
      */
     public function extractFromImage(string $imagePath): array
     {
+        $imageBase64 = base64_encode(file_get_contents($imagePath));
+        $mimeType = mime_content_type($imagePath);
+        $prompt = $this->buildExtractionPrompt();
+
+        return $this->callGemini([
+            ['text' => $prompt],
+            [
+                'inline_data' => [
+                    'mime_type' => $mimeType,
+                    'data' => $imageBase64,
+                ],
+            ],
+        ]);
+    }
+
+    /**
+     * Extract data from pasted daily task report text using Gemini
+     */
+    public function extractFromText(string $reportText): array
+    {
+        $reportText = trim($reportText);
+        if ($reportText === '') {
+            return [
+                'success' => false,
+                'error' => 'Teks laporan harian tidak boleh kosong.',
+            ];
+        }
+
+        return $this->callGemini([
+            ['text' => $this->buildTextExtractionPrompt($reportText)],
+        ]);
+    }
+
+    /**
+     * Execute Gemini API call with model fallback, retry, and template validation
+     */
+    protected function callGemini(array $parts): array
+    {
         if (empty($this->apiKey)) {
             Log::error('Gemini Vision Error: GEMINI_API_KEY is not configured.');
 
@@ -40,39 +78,21 @@ class GeminiVisionService
         foreach ($modelsToTry as $modelToUse) {
             try {
                 $this->model = $modelToUse;
-                
-                // Convert image to base64
-                $imageBase64 = base64_encode(file_get_contents($imagePath));
-                $mimeType = mime_content_type($imagePath);
-                
-                // Prepare prompt for daily report extraction
-                $prompt = $this->buildExtractionPrompt();
-                
-                // Call Gemini API with inline image data
+
                 for ($attempt = 1; $attempt <= 2; $attempt++) {
                     $response = Http::timeout(40)->post(
                         $this->baseUrl . '/models/' . $this->model . ':generateContent?key=' . $this->apiKey,
                         [
                             'contents' => [
                                 [
-                                    'parts' => [
-                                        [
-                                            'text' => $prompt
-                                        ],
-                                        [
-                                            'inline_data' => [
-                                                'mime_type' => $mimeType,
-                                                'data' => $imageBase64
-                                            ]
-                                        ]
-                                    ]
-                                ]
+                                    'parts' => $parts,
+                                ],
                             ],
                             'generationConfig' => [
                                 'temperature' => 0.1,
                                 'maxOutputTokens' => 8000,
                                 'responseMimeType' => 'application/json',
-                            ]
+                            ],
                         ]
                     );
 
@@ -82,17 +102,17 @@ class GeminiVisionService
 
                     sleep(3);
                 }
-                
+
                 $processingTime = now()->diffInMilliseconds($startTime);
-                
+
                 if ($response->successful()) {
                     $result = $response->json();
-                    
+
                     // Log successful AI processing
                     $this->logAIProcessing(null, $result, $response->status(), $processingTime);
-                    
+
                     $parsedData = $this->parseAIResponse($result);
-                    
+
                     // Enforce Template Validation
                     if (isset($parsedData['is_valid_template']) && $parsedData['is_valid_template'] === false) {
                         throw new \Exception("template tidak sesuai, dan tidak bisa di proses");
@@ -100,12 +120,13 @@ class GeminiVisionService
                     if (isset($parsedData['format']) && $parsedData['format'] === 'invalid') {
                         throw new \Exception("template tidak sesuai, dan tidak bisa di proses");
                     }
-                    
-                    // Validate structure: must have employee_name and either entries or report_date
-                    if (empty($parsedData['employee_name']) || (empty($parsedData['entries']) && empty($parsedData['report_date']))) {
+
+                    $hasReports = !empty($parsedData['reports']) && is_array($parsedData['reports']);
+                    $hasSingle = !empty($parsedData['employee_name']) && (!empty($parsedData['entries']) || !empty($parsedData['report_date']));
+                    if (!$hasReports && !$hasSingle) {
                         throw new \Exception("template tidak sesuai, dan tidak bisa di proses");
                     }
-                    
+
                     return [
                         'success' => true,
                         'data' => $parsedData,
@@ -113,11 +134,11 @@ class GeminiVisionService
                         'confidence' => $this->calculateConfidence($parsedData),
                     ];
                 }
-                
+
                 $errorBody = $response->json();
                 $errorMsg = $errorBody['error']['message'] ?? ('HTTP ' . $response->status());
                 throw new \Exception("Gemini API failed with model {$this->model}: " . $errorMsg);
-                
+
             } catch (\Exception $e) {
                 $lastException = $e;
                 // If it is a template validation failure, abort immediately to avoid wasting API quota/retrying
@@ -130,7 +151,7 @@ class GeminiVisionService
 
         // If all models failed or template is invalid, log error and return
         Log::error('Gemini Vision Error: ' . $lastException->getMessage());
-        
+
         return [
             'success' => false,
             'error' => $lastException->getMessage(),
@@ -196,6 +217,62 @@ IMPORTANT Rules:
 4. Output ONLY the JSON block.
 PROMPT;
     }
+
+    /**
+     * Build structured prompt for text-based daily task report extraction
+     */
+    protected function buildTextExtractionPrompt(string $reportText): string
+    {
+        return <<<PROMPT
+You are an expert daily task report verifier and data extractor.
+
+Analyze the following pasted text. It may contain ONE or MULTIPLE daily task reports (for example, separated by lines like ===, or multiple employees/dates from WhatsApp/Teams chat).
+
+**VALIDATION INSTRUCTION:**
+- If the text contains at least one valid daily task report / daily activity log (with employee name, date, and tasks/time ranges), set "is_valid_template": true and "format": "chat".
+- If the text is NOT a daily task report at all, set "is_valid_template": false, "format": "invalid", "error_message": "template tidak sesuai, dan tidak bisa di proses".
+
+Return ONLY valid JSON with this exact structure:
+
+{
+  "is_valid_template": true or false,
+  "format": "chat" or "invalid",
+  "error_message": "template tidak sesuai, dan tidak bisa di proses" or null,
+  "reports": [
+    {
+      "employee_name": "Full name of employee from the header (remove prefixes like 'Daily Task Report', '-', '–', emojis, or markdown '*')",
+      "entries": [
+        {
+          "report_date": "YYYY-MM-DD (convert Indonesian date like '28 Desember 2026 | Selasa' or 'Rabu, 23 Desember 2026' to '2026-12-28' or '2026-12-23')",
+          "day_name": "Day name in Indonesian (Senin, Selasa, Rabu, etc.)",
+          "activities": [
+            {
+              "start_time": "HH:MM (normalize dots like 11.07 to 11:07)",
+              "end_time": "HH:MM (normalize dots like 11.46 to 11:46)",
+              "description": "Combined bullet descriptions for this time slot (join multiple bullets under the same time range with '; ')",
+              "duration_minutes": 39,
+              "is_parallel": false
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+IMPORTANT Rules:
+1. Normalize time separators: convert '11.07–11.46' or '10:12 - 11:04' to start_time '11:07', end_time '11:46' (24-hour HH:MM).
+2. Group multiple bullet points under ONE time range into ONE activity entry (join descriptions with '; ') so duration_minutes is NOT double-counted.
+3. Calculate duration_minutes accurately as end_time minus start_time in integer minutes.
+4. If multiple reports for different employees or dates are present, include all of them in the "reports" array.
+5. Output ONLY the JSON block.
+
+TEXT TO PARSE:
+"""
+{$reportText}
+"""
+PROMPT;
+    }
     
     /**
      * Parse and validate AI response from Gemini
@@ -227,6 +304,11 @@ PROMPT;
      */
     protected function calculateConfidence(array $data): float
     {
+        if (!empty($data['reports']) && is_array($data['reports'])) {
+            $firstReport = $data['reports'][0] ?? [];
+            $data = array_merge($data, $firstReport);
+        }
+
         // Support both old structure and new multi-entry structure
         $employee_name = $data['employee_name'] ?? null;
         
